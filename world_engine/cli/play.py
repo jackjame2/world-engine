@@ -219,10 +219,15 @@ def handle_command(engine: Engine, raw: str):
         rest = raw.split(maxsplit=1)[1].strip()
         sub = rest.split(maxsplit=2)
         verb = sub[0].lower()
-        # 「做」里也支持自然地走路 / 给东西
-        if verb in _MOVE_WORDS and len(sub) >= 2:
+        # 「做」里也支持自然地走路 / 给东西;动词后缺宾语时给明确提示,
+        # 不再静默退化成自由动作(评审:bare「去」会让人以为没生效)。
+        if verb in _MOVE_WORDS:
+            if len(sub) < 2:
+                return None, "去哪里?(如「去 茶馆」)"
             return _do_move(engine, snap, sub[1])
-        if verb in _GIVE_WORDS and len(sub) >= 3:
+        if verb in _GIVE_WORDS:
+            if len(sub) < 3:
+                return None, "给谁、给什么?(如「给 铜钱 老吴」)"
             return _do_give(engine, snap, sub[1], sub[2])
         # 否则:自由动作 —— NPC 对"动作"作出反应(与"说"区分开)
         return engine.run_turn([], None, player_action=rest), None
@@ -245,6 +250,12 @@ def _do_give(engine: Engine, snap, item_token: str, who_token: str):
         return None, "要给的物品或对象无法识别(或对方不在、身份隐藏)。"
     if who == PLAYER:
         return None, "不能把东西给自己。"
+    # 同地约束:名称解析是全局的(能找到不在场的人),但东西只能递给身边的人。
+    # 命令层先拦一道(给出清晰提示);reducer 还有一道纵深防御。
+    me = snap.characters.get(PLAYER)
+    target = snap.characters.get(who)
+    if me is None or target is None or target.location_id != me.location_id:
+        return None, "对方不在你身边,东西递不过去。"
     ev = Event(turn=engine.clock.turn, kind=EventKind.GIVE, actor_id=PLAYER, payload={"item": item, "to": who})
     return engine.run_turn([ev], None), None
 

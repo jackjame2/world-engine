@@ -95,7 +95,9 @@ class Engine:
                     self.canon.character(npc_id), view, player_speech, self.provider,
                     player_action=player_action, world_directives=self.world_directives,
                 )
-                vr, final = self._validate_with_retries(proposal, npc_id, view, player_speech)
+                vr, final = self._validate_with_retries(
+                    proposal, npc_id, view, player_speech, player_action
+                )
             except LLMError:
                 # fail-closed:LLM 抽风(网络/超时/鉴权)→ 该 NPC 本回合沉默,
                 # 绝不让一次瞬时故障掀翻整局世界(评审 blocker)。
@@ -134,7 +136,8 @@ class Engine:
             here = view.location_name or "此地"
             return f"(你站在{here},心绪未定,一时也理不出头绪。)"
 
-    def _validate_with_retries(self, proposal: ProposedNarration, npc_id, view, player_speech):
+    def _validate_with_retries(self, proposal: ProposedNarration, npc_id, view, player_speech,
+                               player_action: str | None = None):
         result = ValidationResult(verdict=PASS)
         current = proposal
         for _ in range(self.max_retries + 1):
@@ -142,5 +145,7 @@ class Engine:
             result = pipeline.validate(claims, self.canon, self.epi)
             if result.verdict == PASS:
                 return result, current
-            current = revise(self.canon.character(npc_id), view, player_speech, current, result.violations, self.provider)
+            current = revise(self.canon.character(npc_id), view, player_speech, current,
+                             result.violations, self.provider,
+                             player_action=player_action, world_directives=self.world_directives)
         return ValidationResult(verdict=STALL, violations=result.violations), current

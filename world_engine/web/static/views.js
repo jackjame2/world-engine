@@ -586,16 +586,26 @@
               return function (ev) { ev.stopPropagation(); actions.removeCharacter(id); };
             })(c.id)
           }, [icon("trash", { size: 15 })]);
+      var select = (function (id) {
+        return function () {
+          _cvSelected = id;
+          if (actions && actions.rerender) actions.rerender();
+          else if (actions && actions.nav) actions.nav("char");
+        };
+      })(c.id);
       return el("div", {
         class: "cv-card" + (active ? " is-active" : ""),
         attrs: { role: "button", tabindex: "0" },
-        onClick: (function (id) {
-          return function () {
-            _cvSelected = id;
-            if (actions && actions.rerender) actions.rerender();
-            else if (actions && actions.nav) actions.nav("char");
-          };
-        })(c.id)
+        onClick: select,
+        // 键盘可达:Enter/Space 选中(div[role=button] 不像原生 button 自带这能力)。
+        // target===currentTarget:删除按钮上的回车不该顺带选中整张卡。
+        onKeyDown: function (e) {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
+            e.preventDefault();
+            select();
+          }
+        }
       }, [
         avatar,
         el("div", { class: "cv-card__body" }, [

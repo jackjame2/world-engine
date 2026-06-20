@@ -212,15 +212,22 @@ class WebApp:
         def ent(eid):
             if eid == PLAYER:
                 return "你"
-            return char_name.get(eid) or loc_name.get(eid) or item_name.get(eid) or str(eid)
+            return char_name.get(eid) or loc_name.get(eid) or item_name.get(eid)
 
         out = []
         for p in view.known_facts:
+            # 主体必须能解析到一个活着的、非 sealed 的实体;否则丢弃这条已知事实。
+            # 这堵住了对已移除角色/地点的悬挂信念把**原始内部 id**(char_xxxx)
+            # 泄进玩家可见的 knows[] —— 既不暴露 id,也不显示"无名残影"。
+            subj = ent(p.subject)
+            if subj is None:
+                continue
+            if p.predicate == "holds" and p.object not in item_name:
+                continue  # 持有物已不在世(被移除/orphaned)→ 不展示
             key = p.key()
             salience = salience_by_key.get(key, 1.0)  # 查不到 → 可感知事实
             status = status_by_key.get(key, "known")
             level = max(1, round(salience * 5))
-            subj = ent(p.subject)
             text = self._knows_label(p, subj, char_name, loc_name, item_name)
             out.append({
                 "id": f"{p.subject}|{p.predicate}|{p.object}",
@@ -452,17 +459,34 @@ class WebApp:
             return out
 
     def remove_character(self, char_id: str) -> dict:
-        """彻底移出一名角色(玩家角色 POV 不可删)。"""
+        """彻底移出一名角色(玩家角色 POV 不可删)。
+
+        fail-closed / 不泄密:**sealed 角色一律视作"查无此人"** —— 回包与一个根本
+        不存在的 id 逐字相同(同 notice、同文案、不落盘、hidden_count 不变),
+        绝不让"删得掉 vs 删不掉"成为暗桩存在性的判别器(评审 critical)。
+        """
         with self._lock:
             if char_id == PLAYER:
                 return {"type": "notice", "text": "玩家角色(此身即你)不可删除。",
                         "state": self._state_unlocked()}
             snap = self._engine.canon.snapshot()
-            if char_id not in snap.characters:
+            ch = snap.characters.get(char_id)
+            if ch is None or ch.sealed:  # sealed 不可寻址 → 与"不存在"无从区分
                 return {"type": "notice", "text": "查无此人。", "state": self._state_unlocked()}
             self._author_commit([Event(turn=self._engine.clock.turn,
                                        kind=EventKind.DESPAWN_CHARACTER, payload={"target": char_id})])
+            self._retract_beliefs_about(char_id)
             return {"type": "removed", "id": char_id, "state": self._state_unlocked()}
+
+    def _retract_beliefs_about(self, entity_id: str) -> None:
+        """角色移除后,盖章撤销一切以它为主体 / 由它持有 / 关于它的活跃信念,
+        免得留下悬挂信念(§5.2 tombstone,不删除只盖章)。"""
+        eng = self._engine
+        turn = eng.clock.turn
+        for k in list(eng.epi.active_knowledge()):
+            p = k.proposition
+            if k.holder_id == entity_id or p.subject == entity_id or p.object == entity_id:
+                eng.epi.forget(k.id, turn, reason=f"despawned:{entity_id}")
 
     def add_location(self, name: str, connect_to: str | None = None) -> dict:
         """新增一处场景;可与一处已存在的相邻地点互连(默认连到玩家当前所在地)。"""
@@ -505,8 +529,22 @@ class WebApp:
                 return {"type": "notice",
                         "text": "此地还有人(" + "、".join(residents) + "),先把他们移走或删除。",
                         "state": self._state_unlocked()}
-            self._author_commit([Event(turn=self._engine.clock.turn,
-                                       kind=EventKind.DESPAWN_LOCATION, payload={"target": loc_id})])
+            # sealed 暗桩可能仍驻此地:不能据此弹"还有人"(那会泄露其存在),
+            # 也不能让 DESPAWN 把它的 location 置空(否则将来 reveal 无处可现)。
+            # 静默把它们迁到一处尚存的邻接地(无则任一存留地),保住"必有去处"不变量。
+            loc = snap.locations[loc_id]
+            survivors = [lid for lid in snap.locations if lid != loc_id]
+            target = next((c for c in loc.connections if c in survivors), None) \
+                or (survivors[0] if survivors else None)
+            events: list[Event] = []
+            if target is not None:
+                for c in snap.characters.values():
+                    if c.location_id == loc_id and c.sealed:
+                        events.append(Event(turn=self._engine.clock.turn, kind=EventKind.MOVE,
+                                            actor_id=c.id, payload={"to": target}))
+            events.append(Event(turn=self._engine.clock.turn,
+                                kind=EventKind.DESPAWN_LOCATION, payload={"target": loc_id}))
+            self._author_commit(events)
             return {"type": "removed", "id": loc_id, "state": self._state_unlocked()}
 
     # ---- 重开 --------------------------------------------------------------

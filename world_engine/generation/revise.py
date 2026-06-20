@@ -17,8 +17,11 @@ def revise(
     previous: ProposedNarration,
     violations: list[Violation],
     provider,
+    player_action: str | None = None,
+    world_directives: list[str] | None = None,
 ) -> ProposedNarration:
-    base = build_npc_prompt(actor, view, player_speech)
+    # 重写要与首次生成同框:沿用「做」的动作语境与导演律氛围,免得改写后口吻突变。
+    base = build_npc_prompt(actor, view, player_speech, player_action, world_directives)
     reasons = "\n".join(f"- {v.reason}" for v in violations)
     prompt = (
         f"{base}\n\n"

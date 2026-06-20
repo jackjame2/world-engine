@@ -440,6 +440,75 @@ def test_rich_world_never_leaks_sealed(rich):
     assert s["hidden_count"] == 1  # 村口广场的 sealed 暗桩计 1
 
 
+# ---- 评审修复:删角色不得成为 sealed 暗桩的存在性判别器(critical)----------
+
+def test_remove_sealed_character_is_indistinguishable_from_absent(rich):
+    """删 sealed 暗桩 与 删一个不存在的 id 必须逐字同回包(不泄密、fail-closed)。"""
+    bogus = rich.remove_character("char_zzz_nonexistent")
+    sealed = rich.remove_character("char_shadow")  # 丰世界里的 sealed 暗桩
+    assert sealed["type"] == bogus["type"] == "notice"
+    assert sealed["text"] == bogus["text"] == "查无此人。"
+    # 删不动:hidden_count 不变,暗桩仍在 canon(未被 despawn)
+    assert sealed["state"]["hidden_count"] == 1
+    assert "char_shadow" in rich._engine.canon.snapshot().characters
+    # 回包整体不含任何 sealed 痕迹
+    assert "背叛者" not in json.dumps(sealed, ensure_ascii=False)
+
+
+# ---- 评审修复:GIVE 必须同地,杜绝跨场景物品瞬移(critical)-----------------
+
+def test_give_to_non_colocated_is_rejected(rich):
+    """玩家在村口广场,铁匠在铁铺 → 递铜钱给铁匠应被拦下,铜钱仍在手。"""
+    r = rich.command("give 铜钱 铁匠老吴")
+    assert r["type"] == "notice"
+    snap = rich._engine.canon.snapshot()
+    assert snap.items["item_coin"].holder_id == "char_player"
+
+
+def test_act_give_to_non_colocated_is_rejected(rich):
+    """同样的越界经「做」路径(act 给 …)也必须被拦下。"""
+    r = rich.command("act 给 铜钱 铁匠老吴")
+    assert r["type"] == "notice"
+    assert rich._engine.canon.snapshot().items["item_coin"].holder_id == "char_player"
+
+
+def test_give_to_colocated_succeeds(rich):
+    """正面用例:走进铁铺后递给铁匠,转移成功(避免过度拦截)。"""
+    rich.command("go 铁铺")
+    r = rich.command("give 铜钱 铁匠老吴")
+    assert r["type"] == "turn" and r["accepted"] is True
+    assert rich._engine.canon.snapshot().items["item_coin"].holder_id == "char_blacksmith"
+
+
+def test_despawn_does_not_leak_internal_id_into_knows(rich):
+    """给同场新角色递物 → 删该角色:knows[] 不得残留原始内部 id / 悬挂信念。"""
+    rich.add_character("路人甲", location_id="loc_square")
+    cid = next(c["id"] for c in rich.state()["characters"] if c["name"] == "路人甲")
+    rich.command("give 铜钱 路人甲")  # 玩家见证 (路人甲, holds, 铜钱)
+    rich.remove_character(cid)
+    s = rich.state()
+    blob = json.dumps(s["knows"], ensure_ascii=False)
+    # 被移除角色的原始内部 id 绝不出现在 knows[](玩家自己的 char_player 条目是正常的)
+    assert cid not in blob
+    assert "路人甲" not in blob  # 也不残留其名字的悬挂条目
+    # 该角色相关的活跃信念已被盖章撤销(无悬挂)
+    actives = rich._engine.epi.active_knowledge()
+    assert all(k.proposition.subject != cid and k.holder_id != cid for k in actives)
+
+
+# ---- 评审修复:act 路由的缺宾语提示 ---------------------------------------
+
+def test_act_bare_movement_verb_prompts(rich):
+    r = rich.command("act 去")
+    assert r["type"] == "notice" and "去哪里" in r["text"]
+    assert r["state"]["scene"]["place"] == "村口广场"  # 没乱走
+
+
+def test_act_bare_give_verb_prompts(rich):
+    r = rich.command("act 给")
+    assert r["type"] == "notice"
+
+
 # ---- HTTP 路由(真起一台服务器,本机回环)--------------------------------
 
 @pytest.fixture

@@ -98,15 +98,21 @@ class WorldState(BaseModel):
             to = event.payload.get("to")
             it = self.items.get(item_id)
             receiver = self.characters.get(to)
-            # 仅当"给出者确实持有该物品"且"接收者存在且非 sealed"时才转移。
+            giver = self.characters.get(event.actor_id)
+            # 仅当"给出者确实持有该物品"、"接收者存在且非 sealed"、且"两人同处一地"时才转移。
             # 权威以 item.holder_id 为准(开发文档 §3.4「不能给出自己没有的东西」)。
             # 拒绝转给 sealed 接收者:否则物品流向会泄露隐藏实体的存在(评审 Law3 缝隙)。
-            # 无效 GIVE(非持有者 / 接收者不存在或 sealed)保持原状 —— reducer 不臆造结果。
+            # 同地约束(纵深防御):没挨着的人递不到东西 —— 杜绝跨场景"物品瞬移"
+            # (多场景世界暴露的 reach 缝隙;命令层亦有拦截,这里再兜一道)。
+            # 无效 GIVE(非持有者 / 接收者缺席或 sealed / 不同地)保持原状 —— reducer 不臆造结果。
             if (
                 it is not None
                 and receiver is not None
                 and not receiver.sealed
                 and it.holder_id == event.actor_id
+                and giver is not None
+                and giver.location_id is not None
+                and receiver.location_id == giver.location_id
             ):
                 prior = self.characters.get(it.holder_id)  # 真正的前持有者
                 if prior is not None and item_id in prior.inventory:
