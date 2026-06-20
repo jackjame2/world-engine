@@ -116,10 +116,12 @@ def assert_ledger_matches_canon(world: World) -> None:
     """钉死核心不变量:账本回放出的状态 == Canon 当前状态。"""
     replayed = world.ledger.replay()
     current = world.canon.snapshot()
-    # 比较全部三类实体(忽略 turn 计数器,因为空回合只动时钟不入账本)
+    # 比较全部实体(忽略 turn 计数器,因为空回合只动时钟不入账本)
     assert replayed.characters == current.characters, "账本回放与 Canon 的角色不一致!"
     assert replayed.locations == current.locations, "账本回放与 Canon 的地点不一致!"
     assert replayed.items == current.items, "账本回放与 Canon 的物品不一致!"
+    # M0 演示路径不产生事实,这里 facts 两边恒为空;仍显式比一比,给未来加事实的改动兜底。
+    assert replayed.facts == current.facts, "账本回放与 Canon 的事实(含 sealed)不一致!"
 
 
 def main() -> None:

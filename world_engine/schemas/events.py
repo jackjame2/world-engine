@@ -23,6 +23,10 @@ class EventKind(str, Enum):
     GIVE = "give"
     KILL = "kill"
     PERCEIVE = "perceive"
+    # M4 导演:把一条命题作为事实写进 Canon(可 sealed)。见开发文档 §6.3。
+    ASSERT_FACT = "assert_fact"
+    # M4 导演:把一条 sealed 事实揭示成公开事实(reveal)。见开发文档 §6.3。
+    REVEAL_FACT = "reveal_fact"
 
 
 class Event(BaseModel):

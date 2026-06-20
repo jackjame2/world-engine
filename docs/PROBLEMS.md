@@ -61,6 +61,54 @@ M0 打 tag 前跑了一轮多智能体评审(correctness / design-adherence / py
   都是按当前 schema 现写现读,不存在版本错位。**决策推迟到持久化加固阶段**(账本跨版本
   耐久性真正变重要时),届时再定 `extra='forbid'` + 版本标记 或 显式文档化容忍策略。
 
+## [M4] 2026-06-20 — 导演(director)自包含落地的范围取舍
+
+- **现象**:M4(导演)按设计坐在 M1–M3 之上,但目前只有 M0 合进 main(M1–M3 都还没提交,
+  多个并行分支各做一个里程碑)。
+- **决策**(经与作者确认):M4 只交付**自包含的 `director/` 模块** —— 单写者事务、剧情推进、
+  sealed 秘密 —— 仅依赖 M0 的 canon/schemas/llm/store,配齐单测后合并;**不重写 M1–M3**,
+  与并行 agent 冲突最小。代价:要等 M1(turn loop)/M2(epistemics 投影)落地后才能端到端跑。
+- **配套**:sealed 事实承载见 [ADR 0007](adr/0007-sealed-facts-in-ledger.md);单写者冲突模型见
+  [ADR 0008](adr/0008-single-writer-conflict-model.md)。
+- **状态**:已解决。
+
+## [M4-评审] 2026-06-20 — 多智能体对抗式评审:22 条确认缺陷(0 阻断)
+
+合并前跑了一轮六维度评审(设计保真 / 事务 / 秘密 / 剧情推进 / 不变量 / 测试覆盖),
+每条发现再经一个独立 agent **对抗式复核**(默认证伪、要求复现)才采信。共 28 条发现,
+确认 22 条、驳回 6 条(均为不可达路径或误读),**无阻断项**。确认项**全部当场修掉**
+(回归测试在 `tests/test_director_review_fixes.py` + 强化既有 director 测试)。
+
+**修掉的真缺陷(代表性):**
+
+- **(major)幽灵主体秘密**:`subject_pool` 未校验存在性,会给"世界里没有的角色"造 sealed 秘密,
+  违反 §13.6。修:`_candidate_subjects` 过滤掉不存在的 id;`_consistent` 第 0 步即拒绝不存在的主体。
+  `secrets.py`。
+- **(major)无人见证的"静默揭示"**:`reveal()` 在揭示地点无法确定(主体无位置)时仍翻 `sealed=False`、
+  把秘密泄进公开视图,违反 §6.3"谁在场谁知道"。修:地点为空即 fail-closed 返回 `[]`,秘密继续封着。
+  `secrets.py`。
+- **(major)从"位置未知"传送上场**:dramaturge 的场外候选用 `location_id != player_loc`,把
+  `location_id=None`(三值"未知")当成"在别处"并凭空造 MOVE。修:要求"位置已知且不同于玩家所在地"。
+  `dramaturge.py`。
+- **(minor)同 id 异载荷 SPAWN 被当幂等放过**:SPAWN 的写入格取值原是实体 id,导致同 id 不同载荷
+  无法识别为写-写冲突。修:取值改含 `kind + 载荷指纹`。`story_director.py`。
+- **(minor)冗余 no-op 秘密**:`_consistent` 不拦"已为真 / 已有同命题事实",会在 sealed 分区堆无意义
+  秘密。修:`query==TRUE` 或同 subject+predicate 已有事实即跳过。`secrets.py`。
+- **(minor)其它被玩角色被导演调度**:dramaturge 资格只排除当前 `player_id`,漏了其它 `is_player`。
+  修:`not c.is_player`。`dramaturge.py`。
+- **(minor)sealed 事实缺来源追溯**:ASSERT_FACT reducer 未给事实回填 `source_event_id`(REVEAL 却有),
+  弱化 §10.2 可回溯。修:ASSERT_FACT 也回填。`schemas/world.py`。
+- **测试缺口补齐**:冲突丢弃 / STALL 撤下后仍校验 `replay==canon` 且被丢弃写入未入账本;GIVE 端到端;
+  一笔事务多 NPC 排队(冲突者丢、无关者留);揭示见证者排除死者/sealed;public/sealed 混合态过滤;
+  出场公平由连续 `decide()` 驱动。
+
+**对抗式复核驳回的代表(未改):** "reveal 不校验事实仍存在"(不可达:fact append-only 且无删除路径)、
+"Event.sealed 是死权威"(reducer 以 fact.sealed 为准是 ADR 0007 的明确决策,无泄密)、
+若干"两个理由都成立"的测试质疑(单变异仍能被杀,且有正控)。
+
+**纳入约定/延后(非缺陷):** `Canon.apply` 的写令牌强制、`director→llm/store` 与 §2.3 表的对齐 ——
+均待 engine/generation(M1+)落地时收口,已记入 [ADR 0008](adr/0008-single-writer-conflict-model.md)。
+
 ## [M0] 2026-06-20 — 可变默认值共享风险
 
 - **现象**:文档 schema 写 `traits: list[str] = []`、`memory: MemoryProfile = MemoryProfile()`。
