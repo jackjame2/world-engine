@@ -1,0 +1,123 @@
+/* SIMING — Color
+   A warm archival palette: ink on paper, with a vermillion seal.
+   Semantic system mirrors the product's truth model:
+     · seal (朱砂)  — the stamp: brand / primary action / contradiction-rejected
+     · jade (青玉)  — verified, consistent, a fact that checks out
+     · fog  (雾)    — hidden, unknown, redacted, forgotten — what a character can't see
+*/
+
+:root {
+  /* ---- Paper (light surfaces) ---- */
+  --paper-0: #FBF7EE;   /* page / lightest */
+  --paper-1: #F4EEE0;   /* default surface (cream) */
+  --paper-2: #ECE3D1;   /* raised / inset */
+  --paper-3: #DFD3BB;   /* aged edge */
+  --paper-4: #CFC0A2;   /* deep aged */
+
+  /* ---- Ink (text + dark marks) ---- */
+  --ink-0: #1A1611;     /* near-black, warm */
+  --ink-1: #2B251D;
+  --ink-2: #463E31;     /* secondary text */
+  --ink-3: #6B6051;     /* muted text */
+  --ink-4: #938776;     /* faint / placeholder */
+  --ink-5: #B6AB98;     /* hairline on light */
+
+  /* ---- Night (immersive reading / play surfaces) ---- */
+  --night-0: #14110C;   /* deepest */
+  --night-1: #1C1812;   /* base play surface */
+  --night-2: #272117;   /* raised */
+  --night-3: #342C20;   /* border / divider */
+  --night-4: #463B2B;
+  --candle-0: #F2E7CF;  /* warm text on night */
+  --candle-1: #C9BCA0;  /* secondary text on night */
+  --candle-2: #8E826B;  /* muted on night */
+
+  /* ---- Seal / 朱砂 vermillion ---- */
+  --seal-tint: #EFD6CC;
+  --seal-soft: #DDA193;
+  --seal:      #B53A2A;  /* base accent */
+  --seal-bright: #CC4631;
+  --seal-deep: #8A2A1E;
+
+  /* ---- Jade / 青玉 — verified, consistent ---- */
+  --jade-tint: #CEDDD3;
+  --jade:      #2E6E5B;
+  --jade-bright: #3D8A72;
+  --jade-deep: #1E4C3F;
+
+  /* ---- Fog / 雾 — hidden, unknown, redacted ---- */
+  --fog-tint: #D8DADF;
+  --fog:      #6F7682;
+  --fog-deep: #444A54;
+  --fog-ink:  #2C3038;   /* redaction bar on light */
+
+  /* ---- Amber / 烛 — Director's quiet hand, attention ---- */
+  --amber-tint: #F0DEB6;
+  --amber:      #B5862E;
+  --amber-deep: #7E5C18;
+
+  /* ================= Semantic aliases ================= */
+  --bg-page:        var(--paper-0);
+  --surface:        var(--paper-1);
+  --surface-raised: #FFFCF6;
+  --surface-sunken: var(--paper-2);
+  --surface-aged:   var(--paper-3);
+
+  --text-strong:    var(--ink-0);
+  --text-body:      var(--ink-1);
+  --text-muted:     var(--ink-3);
+  --text-faint:     var(--ink-4);
+  --text-on-seal:   #FBF3EC;
+  --text-on-jade:   #EDF4EF;
+  --text-on-fog:    #F3F4F6;
+
+  --border-hair:    rgba(26, 22, 17, 0.12);
+  --border-strong:  rgba(26, 22, 17, 0.30);
+  --border-rule:    rgba(26, 22, 17, 0.20);  /* ledger rules */
+
+  --accent:         var(--seal);
+  --accent-hover:   var(--seal-deep);
+  --accent-quiet:   var(--seal-tint);
+
+  --verified:       var(--jade);
+  --verified-quiet: var(--jade-tint);
+  --rejected:       var(--seal-bright);
+  --hidden:         var(--fog);
+  --hidden-quiet:   var(--fog-tint);
+  --director:       var(--amber);
+
+  --focus-ring:     rgba(181, 58, 42, 0.45);
+}
+
+/* Night theme — the immersive play / reading surfaces.
+   Apply .theme-night to a container (or <body>) for twilight reading. */
+.theme-night {
+  --bg-page:        var(--night-0);
+  --surface:        var(--night-1);
+  --surface-raised: var(--night-2);
+  --surface-sunken: var(--night-0);
+  --surface-aged:   var(--night-3);
+
+  --text-strong:    var(--candle-0);
+  --text-body:      var(--candle-0);
+  --text-muted:     var(--candle-1);
+  --text-faint:     var(--candle-2);
+
+  --border-hair:    rgba(242, 231, 207, 0.12);
+  --border-strong:  rgba(242, 231, 207, 0.28);
+  --border-rule:    rgba(242, 231, 207, 0.16);
+
+  --seal:           #D2533C;
+  --accent:         #D2533C;
+  --accent-hover:   #E0654C;
+  --accent-quiet:   rgba(210, 83, 60, 0.18);
+  --jade:           #4FA083;
+  --verified:       #4FA083;
+  --verified-quiet: rgba(79, 160, 131, 0.18);
+  --fog:            #8A909C;
+  --hidden:         #8A909C;
+  --hidden-quiet:   rgba(138, 144, 156, 0.16);
+  --director:       #D6A94E;
+
+  --focus-ring:     rgba(210, 83, 60, 0.50);
+}

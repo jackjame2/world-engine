@@ -1,0 +1,133 @@
+/* 司命 SIMING × 世界引擎 — app.css (E·glue)
+   §8 only: full-height shell, stamp overlay anchor, responsive breakpoints,
+   a low-key warm scrollbar. NO token redefinitions, NO sm-* component rules
+   (those live in components.css), NO design-system layout (that's kit.css).
+   Motion: tokens/effects.css already zeroes durations under
+   prefers-reduced-motion; we add no motion of our own. */
+
+/* ---- Full-height shell ---- */
+html, body { margin: 0; height: 100%; }
+#root, .sk-app { height: 100vh; }
+
+/* ---- Stamp overlay anchor (kit.css already sets this; keep defensively) ---- */
+.pv-read { position: relative; }
+
+/* ============================================================
+   Responsive — SIMING reference is fixed-width; collapse to a
+   usable single column on narrow screens. Targets existing
+   kit.css classes only; never redefines tokens or sm-* rules.
+   ============================================================ */
+
+/* ---- Tablet / narrow desktop: rail → icon strip, panes → single column ---- */
+@media (max-width: 900px) {
+  /* Left rail collapses to an icon-only vertical strip. */
+  .sk-rail { width: 60px; padding: 14px 6px; }
+  .sk-rail__brand { justify-content: center; padding: 6px 0 14px; }
+  .sk-rail__word { display: none; }
+  .sk-rail__item { justify-content: center; gap: 0; padding: 10px 0; }
+  .sk-rail__item > span,
+  .sk-rail__label { display: none; }
+  .sk-rail__pip { position: absolute; top: 6px; right: 8px; margin-left: 0; }
+  .sk-rail__foot { justify-content: center; padding: 12px 0 4px; }
+  .sk-rail__who,
+  .sk-rail__name,
+  .sk-rail__sub { display: none; }
+
+  /* Top bar may wrap its meta cluster onto a second row. */
+  .sk-top { height: auto; min-height: 64px; flex-wrap: wrap; gap: 8px 14px;
+    padding: 10px 16px; }
+  .sk-top__meta { flex-wrap: wrap; gap: 10px 14px; }
+
+  /* Play view → single column; POV sidebar drops below the reader. */
+  .pv { flex-direction: column; height: auto; min-height: 100%; }
+  .pv-read { min-height: 60vh; }
+  .pv-side { width: auto; border-left: none; border-top: 1px solid var(--border-hair); }
+
+  /* Codex / character grids collapse to one column. */
+  .cx { grid-template-columns: 1fr; padding: 20px 18px; }
+  .cv-grid { grid-template-columns: 1fr; }
+
+  /* Character view → stacked: roster above, dossier below. */
+  .cv { flex-direction: column; height: auto; min-height: 100%; }
+  .cv-list { width: auto; border-right: none; border-bottom: 1px solid var(--border-hair);
+    max-height: 38vh; }
+
+  /* Director head wraps its status pill below the heading. */
+  .rl-head { flex-direction: column; }
+  .rl-status { align-self: flex-start; }
+
+  /* World stats: 4 → 2 columns so numbers stay legible. */
+  .wd-stats { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ---- Phone: tighten everything further ---- */
+@media (max-width: 560px) {
+  /* Rail becomes a horizontal top strip instead of a side column. */
+  .sk-app { flex-direction: column; }
+  .sk-rail { width: auto; flex-direction: row; align-items: center;
+    border-right: none; border-bottom: 1px solid var(--border-hair);
+    padding: 6px 8px; overflow-x: auto; }
+  .sk-rail__brand { padding: 4px 8px; }
+  .sk-rail__nav { flex-direction: row; gap: 2px; flex: 1; }
+  .sk-rail__item { padding: 8px 10px; }
+  .sk-rail__pip { position: static; }
+  .sk-rail__foot { border-top: none; padding: 4px 8px; }
+
+  /* Roomier wrapping for the top bar; trim padded panes. */
+  .sk-top { padding: 8px 12px; }
+  .pv-scene { padding: 12px 16px; }
+  .pv-log { padding: 22px 16px 18px; }
+  .pv-console { padding: 12px 16px 14px; }
+  .pv-side { padding: 16px; }
+  .cx { padding: 16px 12px; }
+  .cv-dossier { padding: 18px 16px; }
+  .wd { padding: 22px 16px; }
+  .rl-head { padding: 18px 16px; }
+
+  /* Single-column world stats when the screen is truly small. */
+  .wd-stats { grid-template-columns: 1fr; }
+
+  /* Allow the scene line to wrap without pushing the POV tag off-screen. */
+  .pv-scene__pov { margin-left: 0; }
+}
+
+/* ============================================================
+   Scrollbar — low-key, warm, token-driven. Applies to the
+   scrolling regions kit.css declares overflow:auto on.
+   ============================================================ */
+.sk-content, .sk-rail, .pv-log, .pv-side, .cv-list, .cv-dossier {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.sk-content::-webkit-scrollbar,
+.sk-rail::-webkit-scrollbar,
+.pv-log::-webkit-scrollbar,
+.pv-side::-webkit-scrollbar,
+.cv-list::-webkit-scrollbar,
+.cv-dossier::-webkit-scrollbar { width: 10px; height: 10px; }
+.sk-content::-webkit-scrollbar-track,
+.sk-rail::-webkit-scrollbar-track,
+.pv-log::-webkit-scrollbar-track,
+.pv-side::-webkit-scrollbar-track,
+.cv-list::-webkit-scrollbar-track,
+.cv-dossier::-webkit-scrollbar-track { background: transparent; }
+.sk-content::-webkit-scrollbar-thumb,
+.sk-rail::-webkit-scrollbar-thumb,
+.pv-log::-webkit-scrollbar-thumb,
+.pv-side::-webkit-scrollbar-thumb,
+.cv-list::-webkit-scrollbar-thumb,
+.cv-dossier::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-pill);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.sk-content::-webkit-scrollbar-thumb:hover,
+.sk-rail::-webkit-scrollbar-thumb:hover,
+.pv-log::-webkit-scrollbar-thumb:hover,
+.pv-side::-webkit-scrollbar-thumb:hover,
+.cv-list::-webkit-scrollbar-thumb:hover,
+.cv-dossier::-webkit-scrollbar-thumb:hover {
+  background: var(--seal-soft);
+  background-clip: padding-box;
+}

@@ -1,0 +1,34 @@
+/* SIMING — Spacing & sizing
+   8px rhythm with a few half-steps. Layouts are calm and ruled, like a register. */
+
+:root {
+  --space-0:  0;
+  --space-px: 1px;
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-7:  32px;
+  --space-8:  40px;
+  --space-9:  56px;
+  --space-10: 72px;
+  --space-11: 96px;
+  --space-12: 128px;
+
+  /* Reading measure — narrative columns stay book-width */
+  --measure-narrow: 46ch;
+  --measure-prose:  62ch;
+  --measure-wide:   78ch;
+
+  /* Control sizes */
+  --control-sm: 28px;
+  --control-md: 36px;
+  --control-lg: 44px;   /* min touch target */
+
+  /* Layout */
+  --gutter:      var(--space-6);
+  --panel-w:     320px;
+  --container:   1200px;
+}

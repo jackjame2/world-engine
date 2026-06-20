@@ -1,0 +1,68 @@
+/* SIMING — Typography
+   Three voices, mapped to the product's three layers:
+     · serif (Noto Serif SC / Newsreader) — the NARRATIVE. The story, prose, headlines.
+     · sans  (Noto Sans SC)               — the INTERFACE. Labels, controls, body UI.
+     · mono  (IBM Plex Mono)              — the FACTS. The local ledger: ids, states, who-knows-what.
+*/
+
+:root {
+  --font-serif: "Noto Serif SC", "Newsreader", "Songti SC", Georgia, serif;
+  --font-sans:  "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono:  "IBM Plex Mono", "Noto Sans SC", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-display: "Newsreader", "Noto Serif SC", Georgia, serif; /* Latin display / wordmark / quotes */
+
+  /* ---- Type scale ---- */
+  --text-2xs:  11px;
+  --text-xs:   12px;
+  --text-sm:   13px;
+  --text-base: 15px;
+  --text-md:   17px;
+  --text-lg:   20px;
+  --text-xl:   24px;
+  --text-2xl:  31px;
+  --text-3xl:  40px;
+  --text-4xl:  54px;
+  --text-5xl:  72px;
+
+  /* ---- Weights ---- */
+  --weight-light:   300;
+  --weight-regular: 400;
+  --weight-medium:  500;
+  --weight-semibold:600;
+  --weight-bold:    700;
+  --weight-black:   900;
+
+  /* ---- Line heights ---- */
+  --leading-tight:  1.15;   /* CJK display headlines */
+  --leading-snug:   1.35;
+  --leading-normal: 1.55;
+  --leading-prose:  1.9;    /* long narrative reading */
+  --leading-mono:   1.6;
+
+  /* ---- Letter spacing ---- */
+  --tracking-tight:  -0.02em;
+  --tracking-normal: 0;
+  --tracking-wide:   0.04em;
+  --tracking-caps:   0.14em;  /* small sans labels / eyebrows */
+  --tracking-mono:   0.02em;
+
+  /* ---- Semantic roles ---- */
+  --role-narrative: var(--weight-regular) var(--text-md)/var(--leading-prose) var(--font-serif);
+  --role-ui:        var(--weight-regular) var(--text-base)/var(--leading-normal) var(--font-sans);
+  --role-fact:      var(--weight-regular) var(--text-sm)/var(--leading-mono) var(--font-mono);
+}
+
+/* Eyebrow / system label — small sans, tracked, uppercase Latin */
+.t-eyebrow {
+  font: var(--weight-semibold) var(--text-2xs)/1.4 var(--font-sans);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* A fact token — the look of the local ledger */
+.t-fact {
+  font: var(--role-fact);
+  letter-spacing: var(--tracking-mono);
+  font-feature-settings: "tnum" 1, "zero" 1;
+}

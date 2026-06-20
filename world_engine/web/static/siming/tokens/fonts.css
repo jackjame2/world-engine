@@ -1,0 +1,10 @@
+/* SIMING — Webfonts (OFFLINE build).
+   The upstream design system @imports Noto Serif SC / Noto Sans SC / IBM Plex Mono
+   / Newsreader from Google Fonts. The 世界引擎 web shell is deliberately ZERO-external
+   (no CDN, no font links) so断网可玩, so that @import is intentionally omitted here.
+
+   The font-family stacks in typography.css already list the SIMING faces FIRST,
+   then graceful system fallbacks (Songti SC / system-ui / IBM Plex → ui-monospace).
+   If the host machine has the Noto/IBM faces installed they are used automatically;
+   otherwise the system serif/sans/mono carry the three voices. To opt back into
+   webfonts, restore the upstream @import url(...) line. */
