@@ -1,0 +1,11 @@
+<svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SIMING mark">
+  <defs>
+    <clipPath id="discm"><circle cx="50" cy="50" r="35"></circle></clipPath>
+  </defs>
+  <circle cx="50" cy="50" r="45.5" stroke="currentColor" stroke-width="3"></circle>
+  <g clip-path="url(#discm)">
+    <rect x="13" y="54" width="74" height="35" fill="currentColor"></rect>
+  </g>
+  <line x1="14" y1="50" x2="86" y2="50" stroke="currentColor" stroke-width="3"></line>
+  <circle cx="50" cy="33" r="6.5" stroke="currentColor" stroke-width="3"></circle>
+</svg>

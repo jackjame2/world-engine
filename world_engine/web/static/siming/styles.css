@@ -1,0 +1,9 @@
+/* 司命 SIMING — Design System entry (vendored, offline).
+   Consumers link this one file. @import lines only — no rules here. */
+
+@import "tokens/fonts.css";
+@import "tokens/colors.css";
+@import "tokens/typography.css";
+@import "tokens/spacing.css";
+@import "tokens/effects.css";
+@import "tokens/base.css";
