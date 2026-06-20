@@ -301,3 +301,15 @@ M2 合并前跑了四维评审(correctness / design-adherence / leak-adversarial
 **被证伪 3 条(已复现确认):** "陈旧 holds 误信不可证伪"(本就是 §4.1 false_belief,且 M1 同样)、
 "`by=None` 认知声明被跳过"(M1 既有、抽取器恒填 `by`、不可达)、"重复活跃记录破坏记忆容量统计"
 (端口适配器接入前不存在该路径 —— 现已随端口落地一并消除)。
+
+## [M2-补] 2026-06-20 — 状态变更缺认知覆盖:对不存在/不在场目标的 KILL 被放行(违 fail-closed)
+
+- **现象**:并行落地的 M2 把"对话"纳入了认知核对(`epistemic_leak` 用 `believes`),但 DoD
+  「认知规则覆盖对话与**状态变更**」中状态变更的一面未落地。实测:`claims_from_intent` 产出的
+  KILL 声明,目标无论**不存在**(`char_ghost`)还是**异地不在场**,默认管线都判 `pass` —— 死者凭空
+  被"杀",违反第二铁律(拿不准默认拒绝),与 GIVE 早已有的 PossessionRule fail-closed 不对称。
+- **解决**:新增 `EpistemicReachRule`(`validator/rules/epistemic_reach.py`)并入 `DEFAULT_HARD_RULES`:
+  作用于"他者"的生死/位置变更,对象须为**存在且同场**的角色,否则 fail-closed 拒。只读 Canon 快照,
+  与对象精确 `believes` 后端并存,纯加法、文件不重叠。回归:`tests/test_epistemic_reach.py`(8 条)。
+  M0–M6 全套 **251 测试全绿**,无回归。
+- **状态**:已解决。
