@@ -1,17 +1,18 @@
-"""ValidationPipeline —— 加固版核对管线。见开发文档 §7.1 / §8.3。
+"""核对管线 —— 见开发文档 §7.1 / §8.3。
 
-把硬规则、软核对、指标三者串成一次裁决:
+两层并存,各取所需:
 
-    硬规则(全部确定性)
+  1) `validate(claims, canon, epi, rules=None)`(M1 函数式入口,engine.loop 依赖):
+     只跑硬规则,有硬违例 → reject,否则 pass。STALL 由编排层在重试耗尽时给出。
+
+  2) `ValidationPipeline`(M5 加固版,类式):
+     硬规则(确定性)
         │  有硬违例?
-        ├─是→ reject(**短路**:不再浪费 LLM 跑软核对,§13 性能)
+        ├─是→ reject(**短路**:不浪费 LLM 跑软核对,§13 性能)
         └─否→ 有软核对器且给了叙事?
-                ├─是→ 跑软核对(grounded + 交叉裁判)→ 有软违例则 reject,否则 pass
+                ├─是→ 软核对(grounded + 交叉裁判)→ 有软违例则 reject,否则 pass
                 └─否→ pass
-    无论走哪条,都向注入的 `ValidationMetrics` 记一笔(崩坏率/软触发率由它汇总)。
-
-合并前向兼容:`build_default_pipeline()` 会**尝试**发现 M1 的硬规则
-(epistemic_leak / life_status / location);它们尚未合并时自动跳过,合并后零改动接上。
+     并向注入的 `ValidationMetrics` 记一笔(崩坏率/软触发率由它汇总)。
 """
 from __future__ import annotations
 
@@ -19,8 +20,10 @@ from pydantic import BaseModel, Field
 
 from world_engine.schemas.entities import Persona
 from world_engine.schemas.facts import Proposition
-from world_engine.schemas.generation import ProposedNarration, ValidationResult, Violation
+from world_engine.schemas.generation import Claim, ProposedNarration, ValidationResult, Violation
 from world_engine.validator.base import (
+    PASS,
+    REJECT,
     CanonView,
     KnowsView,
     Rule,
@@ -28,7 +31,24 @@ from world_engine.validator.base import (
     decide_verdict,
 )
 from world_engine.validator.metrics import ValidationMetrics
+from world_engine.validator.rules import DEFAULT_HARD_RULES
 from world_engine.validator.soft import GroundedSoftChecker
+
+
+# ---- M1 函数式入口(engine.loop 依赖,签名稳定)----------------------------
+
+
+def validate(claims: list[Claim], canon, epi, rules=None) -> ValidationResult:
+    """只跑硬规则的最小裁决(M1)。有硬违例 → reject,否则 pass。"""
+    rules = DEFAULT_HARD_RULES if rules is None else rules
+    violations: list[Violation] = []
+    for rule in rules:
+        violations.extend(rule.check(claims, canon, epi))
+    verdict = PASS if not violations else REJECT
+    return ValidationResult(verdict=verdict, violations=violations)
+
+
+# ---- M5 加固版(类式:硬→短路→软→裁决 + 指标)-----------------------------
 
 
 class PipelineResult(BaseModel):
@@ -133,36 +153,12 @@ class ValidationPipeline:
         return result
 
 
-# ---- 默认装配:M5 规则 + 自动发现 M1 规则 ----------------------------------
-
-# M1 规则的"模块路径 → 类名"(尚未合并时 import 失败,静默跳过)
-_M1_RULE_PATHS = [
-    ("world_engine.validator.rules.epistemic_leak", "EpistemicLeakRule"),
-    ("world_engine.validator.rules.life_status", "LifeStatusRule"),
-    ("world_engine.validator.rules.location", "LocationRule"),
-]
+# ---- 默认装配 --------------------------------------------------------------
 
 
 def discover_rules() -> list[Rule]:
-    """返回当前可用的硬规则:M1 三条(若已合并)+ M5 两条。"""
-    import importlib
-
-    rules: list[Rule] = []
-    for module_path, cls_name in _M1_RULE_PATHS:
-        try:
-            mod = importlib.import_module(module_path)
-            rule_cls = getattr(mod, cls_name)
-            rules.append(rule_cls())
-        except (ImportError, AttributeError):
-            continue  # M1 尚未合并到本 worktree —— 预期内,跳过
-
-    # M5 新增,始终可用
-    from world_engine.validator.rules.possession import PossessionRule
-    from world_engine.validator.rules.timeline import TimelineRule
-
-    rules.append(PossessionRule())
-    rules.append(TimelineRule())
-    return rules
+    """当前可用的硬规则集合(= `rules.DEFAULT_HARD_RULES`:M1 四条 + M5 timeline)。"""
+    return list(DEFAULT_HARD_RULES)
 
 
 def build_default_pipeline(
@@ -171,6 +167,6 @@ def build_default_pipeline(
     require_unanimous: bool = True,
     strict_rules: bool = True,
 ) -> ValidationPipeline:
-    """一行装出加固版管线:全部可用硬规则 + (若给了裁判)交叉裁判软核对。"""
+    """一行装出加固版管线:全部硬规则 + (若给了裁判)交叉裁判软核对。"""
     soft = GroundedSoftChecker(judges, require_unanimous=require_unanimous) if judges else None
     return ValidationPipeline(discover_rules(), soft, strict_rules=strict_rules)

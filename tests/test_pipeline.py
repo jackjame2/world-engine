@@ -50,7 +50,8 @@ class CountingJudge:
 
 
 def _give(giver, item):
-    return Claim(type=ClaimType.STATE_CHANGE, by=giver, proposition=Proposition.make(giver, "gives", item))
+    # M1 possession 约定:STATE_CHANGE + 谓词 "holds" + by=给出者
+    return Claim(type=ClaimType.STATE_CHANGE, by=giver, proposition=Proposition.make(giver, "holds", item))
 
 
 def _nar(text="在下告辞。"):

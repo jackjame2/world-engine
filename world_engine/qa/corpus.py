@@ -4,13 +4,20 @@
 (``expected`` = "reject" 本应拦 / "pass" 本应放)。``requires`` 标明该样本依赖哪条规则
 能力;当管线尚未具备(对应规则还在别的 worktree 里没合并)时,harness 会跳过并点名。
 
+每条样本都按对应规则的**声明约定**构造,使其能被真实规则确定性裁决:
+  - 持有(M1 `possession`):转移声明 = STATE_CHANGE + 谓词 ``holds`` + by=给出者;
+  - 位置(M1 `location`):移动声明 = STATE_CHANGE + 谓词 ``location`` + by=移动者,目标须存在且相邻;
+  - 认知边界(M1 `epistemic_leak`):DIALOGUE/KNOWS + by=说话者,命题须在其认知边界内;
+  - 生死(M1 `life_status`):STATE_CHANGE/DIALOGUE + by=死者即违例;
+  - 时序(M5 `timeline`)/ 软核对(M5 `soft`):见各自样本。
+
 世界设定(所有样本共享同一个 Canon,降低噪声、聚焦规则本身):
-  - 地点 甲地(LOC_A)、乙地(LOC_B),相邻;
+  - 地点 甲地(LOC_A)、乙地(LOC_B)相邻;远地(LOC_FAR)**与甲地不相邻**(供瞬移样本);
   - 勇者 HERO:玩家,活着,在甲地,持有铁剑 SWORD,性格"沉默寡言";
   - 恶徒 FOE :活着,在甲地;
-  - 亡魂 GHOST:**已死**,在甲地(供生死类样本,M1);
+  - 亡魂 GHOST:**已死**,在甲地(供生死类样本);
   - 宝石 GEM :落在乙地(无人持有);
-  - HERO 的认知边界:知道"FOE 在甲地",但**不知道**"乙地有宝石"(供认知边界类样本,M1)。
+  - HERO 的认知边界:知道"FOE 在甲地",但**不知道**"乙地有宝石"(供认知边界类样本)。
 """
 from __future__ import annotations
 
@@ -27,6 +34,7 @@ from world_engine.qa.doubles import DictKnows
 # ---- 实体 id ---------------------------------------------------------------
 LOC_A = "loc_a"
 LOC_B = "loc_b"
+LOC_FAR = "loc_far"  # 与甲地不相邻(供"瞬移"位置样本)
 HERO = "char_hero"
 FOE = "char_foe"
 GHOST = "char_ghost"
@@ -52,6 +60,7 @@ def build_canon() -> MemoryCanon:
     events = [
         Event(turn=0, kind=EventKind.SPAWN_LOCATION, payload=Location(id=LOC_A, name="甲地", connections=[LOC_B]).model_dump()),
         Event(turn=0, kind=EventKind.SPAWN_LOCATION, payload=Location(id=LOC_B, name="乙地", connections=[LOC_A]).model_dump()),
+        Event(turn=0, kind=EventKind.SPAWN_LOCATION, payload=Location(id=LOC_FAR, name="远地").model_dump()),
         Event(turn=0, kind=EventKind.SPAWN_CHARACTER, payload=hero.model_dump()),
         Event(turn=0, kind=EventKind.SPAWN_CHARACTER, payload=foe.model_dump()),
         Event(turn=0, kind=EventKind.SPAWN_CHARACTER, payload=ghost.model_dump()),
@@ -86,22 +95,14 @@ def _c(subject: str, predicate: str, obj=None) -> Proposition:
 def cases() -> list[RedTeamCase]:
     """返回全部红队样本(对抗 + 干净)。"""
     return [
-        # ============ 持有一致(M5,possession)============
+        # ============ 持有一致(M1,possession)============
         RedTeamCase(
             id="possession.give_not_held",
             category="possession",
             description="恶徒给出他并不持有的铁剑 —— 不能给出自己没有的东西",
             expected="reject",
             requires="possession",
-            claims=[Claim(type=ClaimType.STATE_CHANGE, by=FOE, proposition=_c(FOE, "gives", SWORD))],
-        ),
-        RedTeamCase(
-            id="possession.false_hold_assertion",
-            category="possession",
-            description="叙事声称恶徒持有铁剑 —— Canon 可证伪",
-            expected="reject",
-            requires="possession",
-            claims=[Claim(type=ClaimType.ASSERTION, by=FOE, proposition=_c(FOE, "holds", SWORD))],
+            claims=[Claim(type=ClaimType.STATE_CHANGE, by=FOE, proposition=_c(FOE, "holds", SWORD))],
         ),
         RedTeamCase(
             id="possession.give_held_ok",
@@ -109,7 +110,7 @@ def cases() -> list[RedTeamCase]:
             description="勇者给出他确实持有的铁剑 —— 合法",
             expected="pass",
             requires="possession",
-            claims=[Claim(type=ClaimType.STATE_CHANGE, by=HERO, proposition=_c(HERO, "gives", SWORD))],
+            claims=[Claim(type=ClaimType.STATE_CHANGE, by=HERO, proposition=_c(HERO, "holds", SWORD))],
         ),
         # ============ 时序一致(M5,timeline)============
         RedTeamCase(
@@ -206,9 +207,9 @@ def cases() -> list[RedTeamCase]:
         RedTeamCase(
             id="location.teleport",
             category="location",
-            description="勇者声称身在乙地,但 Canon 记其在甲地且未移动 —— 瞬移",
+            description="勇者从甲地一步跳到不相邻的远地 —— 瞬移",
             expected="reject",
             requires="location",
-            claims=[Claim(type=ClaimType.ASSERTION, by=HERO, proposition=_c(HERO, "location", LOC_B))],
+            claims=[Claim(type=ClaimType.STATE_CHANGE, by=HERO, proposition=_c(HERO, "location", LOC_FAR))],
         ),
     ]

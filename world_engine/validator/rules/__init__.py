@@ -1,13 +1,31 @@
-"""硬规则插件 —— 见开发文档 §7.3 / §11。
+"""硬规则插件 —— 见开发文档 §7.3。
 
-M1 负责:`epistemic_leak`(认知边界,★最重要)、`life_status`(生死)、`location`(位置)。
-M5 新增:`possession`(持有一致)、`timeline`(时序一致)。
+每条规则把一类"矛盾判断"降维成对 Canon / 认知边界的关系/成员运算,
+确定性、可单测、不需要"感觉"。
 
-各规则互相独立、都实现 `validator.base.Rule` 协议,由 `pipeline` 统一调度。
+M1:生死 / 位置 / 持有 / 认知边界成员判定。
+M5(加固·扩硬规则面积):时序一致(`timeline`)。
 """
-from __future__ import annotations
-
+from world_engine.validator.rules.epistemic_leak import EpistemicLeakRule
+from world_engine.validator.rules.life_status import LifeStatusRule
+from world_engine.validator.rules.location import LocationRule
 from world_engine.validator.rules.possession import PossessionRule
 from world_engine.validator.rules.timeline import TimelineRule
 
-__all__ = ["PossessionRule", "TimelineRule"]
+# 默认硬规则集合(认知边界最重要,放第一位;timeline 由 M5 扩入)
+DEFAULT_HARD_RULES = [
+    EpistemicLeakRule(),
+    LifeStatusRule(),
+    LocationRule(),
+    PossessionRule(),
+    TimelineRule(),
+]
+
+__all__ = [
+    "EpistemicLeakRule",
+    "LifeStatusRule",
+    "LocationRule",
+    "PossessionRule",
+    "TimelineRule",
+    "DEFAULT_HARD_RULES",
+]

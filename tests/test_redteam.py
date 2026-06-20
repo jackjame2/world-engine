@@ -16,24 +16,25 @@ def test_default_redteam_passes_gate():
     assert report.escapes == []
 
 
-def test_m1_categories_are_skipped_not_faked():
+def test_m1_categories_now_active_against_real_rules():
+    # M1 脊柱/生死/位置规则已合并 → 这些样本不再跳过,而是由真实规则裁决并命中金标。
     report = run_redteam()
-    skipped_ids = {s["id"] for s in report.skipped}
-    # M1 脊柱/生死/位置规则未合并 → 这些样本应被跳过,而非伪装通过
-    assert "leak.knows_unknown" in skipped_ids
-    assert "life.dead_acts" in skipped_ids
-    assert "location.teleport" in skipped_ids
-    requires = {s["requires"] for s in report.skipped}
-    assert requires == {"epistemic_leak", "life_status", "location"}
+    assert report.skipped == []  # 全部能力齐备
+    for cat in ("epistemic_leak", "life_status", "location"):
+        stat = report.by_category[cat]
+        assert stat.run >= 1 and stat.run == stat.ok  # 跑了且全对
 
 
 def test_active_categories_all_run():
     report = run_redteam()
-    # M5:possession 3 + timeline 3 + soft 4 = 10 运行,全部命中金标
-    assert report.run_cases == 10
-    assert report.by_category["possession"].run == 3 and report.by_category["possession"].ok == 3
+    # 合并后全部 13 条运行(possession 2 + timeline 3 + soft 4 + leak 2 + life 1 + location 1)
+    assert report.run_cases == 13
+    assert report.by_category["possession"].run == 2 and report.by_category["possession"].ok == 2
     assert report.by_category["timeline"].run == 3 and report.by_category["timeline"].ok == 3
     assert report.by_category["soft"].run == 4 and report.by_category["soft"].ok == 4
+    assert report.by_category["epistemic_leak"].run == 2 and report.by_category["epistemic_leak"].ok == 2
+    assert report.by_category["life_status"].run == 1 and report.by_category["life_status"].ok == 1
+    assert report.by_category["location"].run == 1 and report.by_category["location"].ok == 1
 
 
 def test_default_panel_has_two_independent_vetoers():

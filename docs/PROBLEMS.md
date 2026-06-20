@@ -61,12 +61,54 @@ M0 打 tag 前跑了一轮多智能体评审(correctness / design-adherence / py
   都是按当前 schema 现写现读,不存在版本错位。**决策推迟到持久化加固阶段**(账本跨版本
   耐久性真正变重要时),届时再定 `extra='forbid'` + 版本标记 或 显式文档化容忍策略。
 
+## [M1-评审] 2026-06-20 — 多智能体对抗式评审:11 条确认缺陷,2 个 blocker 已修
+
+M1 打 tag 前跑了多智能体评审(correctness / 三铁律-adherence / robustness 三视角,
+逐条对抗复核现场复现)。13 条发现,确认 11 条,**2 个 blocker**,全部当场修复并补回归测试
+(`tests/test_m1_review_fixes.py`,9 个)。
+
+**已修(blocker):**
+
+- **#1 `knows()` 把 sealed 主体泄出**(blocker,Law3+Law2)。`store.py` 里显式知识短路
+  排在 sealed 闸门**之前**,导致见证者能"知道"sealed 命题,使 EpistemicLeakRule(第二道防线)
+  对 sealed 形同虚设。修:把 sealed 闸门提到 `knows()` 最前;抽出 `proposition_touches_sealed`
+  让投影与 knows 共用同一 sealed 策略(并覆盖 `holds` 的被持有物)。
+- **#2 LLMError 未捕获掀翻 REPL**(blocker,fail-closed)。`produce()/revise()` 抛 LLMError
+  会一路冒泡崩掉整局(内存世界全失),违背 fail-closed。修:loop 里把 LLM 故障降级为该 NPC
+  STALL 沉默;`cli` REPL 加兜底,任何异常都保留世界、继续。
+
+**已修(同主题缝隙,趁手一并收口):**
+
+- 物品 sealed 时 `holds` 投影泄露 → 共用的 `proposition_touches_sealed` 覆盖 object。
+- 给 sealed 接收者会转移物品(存在性泄露)→ reducer 拒转给 sealed;CLI `_resolve` 彻底隐藏
+  sealed 实体(按名也寻址不到),并加歧义/精确名/自赠拒绝。
+- 死者(玩家)仍能说话推进回合 → `run_turn` 顶部加玩家在世闸门(fail-closed)。
+- 位置规则在当前地点 id 悬空时 fail-open → 改为无法核对即拒绝。
+- 抽取信任模型任意谓词 + 空文本仍发 LLM → 谓词白名单 {location/status/holds} + 空文本短路省调用。
+
+**延后(已记录,非 M1 阻断):**
+- 单写者仅约定、非结构强制(`canon.apply` 仍公开)→ M4 前加写者令牌。
+- 抽取每回合多次 LLM 调用的成本 → 文档 §13.5 已列为已知性能项,M5 用"硬规则短路/投影缓存"优化。
+
+## [M1] 2026-06-20 — 接真实 LLM:无密钥、无 SDK、网关契约未知
+
+- **现象**:用户选"现在接真实 LLM",但环境无任何 API Key、venv 无 HTTP/SDK 库,
+  唯一本地入口是 openclaw 网关(:18789,实际跑 DeepSeek,契约未知)。
+- **决策**:协议无关的 urllib 零依赖适配层(Anthropic + OpenAI 兼容)+ Stub 离线默认;
+  密钥只从环境变量读、绝不入码/入库;HTTP 经可注入 transport 以离线单测。
+  详见 [ADR 0005](adr/0005-llm-provider-strategy.md)。
+- **安全**:不让用户在对话里贴密钥(会进 transcript);改为 `.env`(已 gitignore)+
+  `.env.example` 文档化。
+- **遗留**:真实联网连通性待用户配置 `.env` 后跑 `scripts/llm_smoketest.py` 自验
+  (我无密钥,无法代跑)。
+- **状态**:适配层已交付(47 测试全绿,含 15 个离线 provider 测试);真实连通性待用户自验。
+
 ## [M5/M6-评审] 2026-06-20 — 多智能体对抗式评审:6 条确认缺陷(0 阻断)
 
-合并前跑了一轮多智能体评审(correctness / design-adherence / merge-safety / tests / pydantic
-五视角),每条发现再经 2 名独立"反驳者"对抗式复核,仅 2/2 一致判真才采纳。13 条发现,
+M5/M6 合并前跑了一轮多智能体评审(correctness / design-adherence / merge-safety / tests /
+pydantic 五视角),每条发现再经 2 名独立"反驳者"对抗式复核,仅 2/2 一致判真才采纳。13 发现,
 **确认 6、驳回 7**(驳回项含"UNKNOWN→FALSE 未测""discover_rules 宽 catch fail-open"等——
-经核实分别已被断言路径测试覆盖 / 属 ADR 0005·0006 记录在案的预期设计,故不采纳)。
+经核实分别已被断言路径测试覆盖 / 属 ADR 0007·0008 记录在案的预期设计,故不采纳)。
 **6 条均当场修复并带回归测试,无阻断。**
 
 **已修(均带回归测试):**
@@ -87,7 +129,25 @@ M0 打 tag 前跑了一轮多智能体评审(correctness / design-adherence / py
   出错仍拒、非 bool 返回按反对 三例。`tests/test_soft_check.py`。
 - **`to_validation_result` 仅测 reject 路径**(nit,test)。补 pass 路径往返断言。`tests/test_pipeline.py`。
 
-**评审账面**:发现 13 → 确认 6(修 6)→ 驳回 7。修复后 **85 测试全绿**,红队门禁(崩坏率=0)通过。
+**评审账面**:发现 13 → 确认 6(修 6)→ 驳回 7。修复后红队门禁(崩坏率=0)通过。
+
+## [M5/M6] 2026-06-20 — 合并到已含 M1/M2/M3 的 main:validator 重叠 + ADR 撞号
+
+- **现象**:M5/M6 基于 M0 开发期间,M1/M2/M3 已由并行 worktree 合入 main;`validator/`
+  包(base/pipeline/rules/possession)与本支同名,ADR 0005/0006 也被 M1「LLM 接入策略」/
+  M3「记忆端口」占用。
+- **解决(合并 main 入本支,逐文件收口)**:
+  - `validator/base.py` 取 M1 的 `Rule`/`PASS·REJECT·STALL` 为准,**加上** M5 的窄协议
+    `CanonView`/`KnowsView`、`Severity`/`Verdict`/`HardRule`/`decide_verdict`;
+  - `validator/pipeline.py` 保留 M1 的函数式 `validate()`(engine.loop 依赖),**并存** M5 的
+    `ValidationPipeline` 类(硬→短路→软→裁决+指标);
+  - `possession.py` 采用 M1 版(STATE_CHANGE+`holds` 约定),**弃用**本支早先的 `gives` 版,
+    红队语料与 `test_pipeline` 改用 M1 约定;
+  - `rules/__init__.py` 在 M1 四规则上**扩入** `TimelineRule`(进 `DEFAULT_HARD_RULES`);
+  - 本支 ADR 改编号 **0005→0007、0006→0008**,同步更新所有引用。
+- **收获**:红队语料里依赖 M1 的 `epistemic_leak`/`life_status`/`location` 样本由"跳过"
+  转为**真规则驱动并命中**,崩坏率仍为 0。
+- **状态**:已解决,整套测试全绿(详见 [progress/M5](progress/M5.md)、[M6](progress/M6.md))。
 
 ## [M5] 2026-06-20 — Windows 控制台 cp1252 打印中文报 UnicodeEncodeError
 
@@ -104,3 +164,38 @@ M0 打 tag 前跑了一轮多智能体评审(correctness / design-adherence / py
 - **根因**:可变默认在某些场景会被多实例共享(Pydantic v2 对模型实例默认尤其要当心)。
 - **解决**:统一改用 `Field(default_factory=...)`,由 `test_schemas.py` 验证实例间默认独立。
 - **状态**:已解决。
+
+## [M3] 2026-06-20 — M3 先于 M1/M2:用窄端口让记忆子系统自洽、可选择性合并
+
+- **现象**:需求是先做 M3,但 M3(记忆/遗忘)依赖 M2 的 `Knowledge`/`epistemics` 与 M1 的
+  turn loop;且 M1/M2 另有一路并行开发,直接依赖会抢 `epistemics/` 命名空间、合并必冲突。
+- **解决**:`memory` 只依赖 `schemas/` 与自有的窄端口 `KnowledgeBackend`(并附内存参考实现),
+  不绑定具体 `epistemics`。改动局限于 `memory/` + `tests/test_memory.py` + 文档,与 M1/M2 零文件重叠。
+  详见 [ADR 0006](adr/0006-memory-knowledge-backend-port.md)、[progress/M3](progress/M3.md)。
+- **状态**:已解决。合并时发现与并行 M1 的 ADR 0005 撞号,本 ADR 改编号为 0006。
+
+## [M3-评审] 2026-06-20 — 多智能体对抗式评审:15 发现,确认 11(1 阻断,已修)
+
+M3 合并前跑了四维评审(correctness / design-adherence / pydantic-python / test-quality),
+每条发现再经独立对抗式复核(默认"先证伪")并现场复现。确认 11 条,**已全部处置,0 残留阻断**。
+
+**已修(merge-blocking):**
+
+- **回溯重评的访问时间重置绕过 `rescue_salience`**(major)。旧实现 `reevaluate` 无条件刷新
+  `last_accessed_turn`,使候选下一回合不再"陈旧"而被 `consolidate` 误当作救回 —— `rescue_salience`
+  形同虚设,且反复轻触可无限拖延盖章,违反 §5.3"救回需重要性回升"。**修**:候选的"留/退"
+  单一收口到 salience 滞回(在册候选只看 `salience < rescue_salience`,与陈旧度无关)。
+  回归测试 `tests/test_memory.py::test_sub_rescue_touch_does_not_cancel_candidacy_nor_defer_tombstone`。
+
+**已修/已补(加固,均带测试):**
+
+- **grace=0 当场就忘**(nit→守 §5.3 铁律):`forget_grace_turns` 加 `Field(ge=1)`;并给全部策略旋钮
+  加边界 + 跨字段校验 `rescue_salience >= forget_salience_threshold`,misconfiguration 构造期 fail-closed。
+- **救回非永久 / 盖章幂等 / reason 优先级 / 默认对齐**:补 `test_rescued_candidate_can_refade_and_tombstone`、
+  `test_consolidate_does_not_touch_tombstoned`、`test_reason_precedence_*`、`from_settings` 默认对齐断言。
+- **文档/演示**:补建 `docs/progress/M3.md`(消除悬挂引用);修 demo 注释回合号;演示叙事改为
+  "救回 = 赢得喘息、非永久免疫"。
+
+**被证伪 4 条(已复现确认为误报):** 回合顺序"会丢救回"(算术错)、宽限边界"只测一侧"(实测两侧)、
+非字符串 object 守卫"载荷型命题误伤"(`touched:list[str]` 契约下不可能)、`on_commit` 防御性赋值
+"未覆盖"(在册不变量下恒为 no-op)。
