@@ -123,6 +123,37 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/api/reset":
             self._send_json({"type": "reset", "state": self.app.reset()})
             return
+        # ---- 导演律(自定义世界指令)----
+        if path == "/api/rule/add":
+            self._send_json({"type": "rules",
+                             "state": self.app.add_rule(str(payload.get("text", "")),
+                                                        str(payload.get("kind", "导演")))})
+            return
+        if path == "/api/rule/remove":
+            self._send_json({"type": "rules",
+                             "state": self.app.remove_rule(str(payload.get("id", "")))})
+            return
+        # ---- 角色:沙盒增删 ----
+        if path == "/api/character/add":
+            self._send_json(self.app.add_character(
+                str(payload.get("name", "")),
+                str(payload.get("summary", "")),
+                traits=payload.get("traits") or [],
+                speech_style=str(payload.get("speech_style", "")),
+                location_id=payload.get("location_id") or None,
+            ))
+            return
+        if path == "/api/character/remove":
+            self._send_json(self.app.remove_character(str(payload.get("id", ""))))
+            return
+        # ---- 场景:沙盒增删 ----
+        if path == "/api/location/add":
+            self._send_json(self.app.add_location(
+                str(payload.get("name", "")), payload.get("connect_to") or None))
+            return
+        if path == "/api/location/remove":
+            self._send_json(self.app.remove_location(str(payload.get("id", ""))))
+            return
         self._not_found()
 
 

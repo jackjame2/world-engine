@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from world_engine.generation.extract import claims_from_intent, extract_claims
-from world_engine.generation.produce import produce
+from world_engine.generation.produce import produce, reflect_inner
 from world_engine.generation.revise import revise
 from world_engine.llm.providers import LLMError
 from world_engine.schemas.common import TruthValue
@@ -42,8 +42,22 @@ class Engine:
         self.clock = clock
         self.player_id = player_id
         self.max_retries = max_retries
+        # 导演律(自然语言世界指令):由上层(WebApp)在每回合前注入,随台词进入 NPC 提示。
+        # 不是硬规则,只塑造"此刻世界的氛围/口径";硬核对仍由 DEFAULT_HARD_RULES 收口。
+        self.world_directives: list[str] = []
 
-    def run_turn(self, intent_events: list[Event] | None = None, player_speech: str | None = None) -> TurnResult:
+    def run_turn(
+        self,
+        intent_events: list[Event] | None = None,
+        player_speech: str | None = None,
+        player_action: str | None = None,
+    ) -> TurnResult:
+        """跑一个回合。
+
+        `player_speech` = 玩家「说」的话(NPC 当作被搭话来回应);
+        `player_action` = 玩家「做」的事(NPC 当作目睹了一桩动作来反应)。
+        两者互斥地塑造 NPC 的反应口吻,使「说 / 做」在世界里表现不同。
+        """
         intent_events = list(intent_events or [])
 
         # ⓪ 死者不能行动/说话(fail-closed)。玩家本质上也是"有认知边界的角色"。
@@ -77,7 +91,10 @@ class Engine:
         for npc_id in present:
             try:
                 view = self.epi.project(npc_id, perceivable_now=intent_events)
-                proposal = produce(self.canon.character(npc_id), view, player_speech, self.provider)
+                proposal = produce(
+                    self.canon.character(npc_id), view, player_speech, self.provider,
+                    player_action=player_action, world_directives=self.world_directives,
+                )
                 vr, final = self._validate_with_retries(proposal, npc_id, view, player_speech)
             except LLMError:
                 # fail-closed:LLM 抽风(网络/超时/鉴权)→ 该 NPC 本回合沉默,
@@ -100,6 +117,22 @@ class Engine:
             npc_lines=npc_lines,
             committed=committed,
         )
+
+    def reflect(self, focus: str | None = None) -> str:
+        """玩家「想」—— 仅基于玩家自己的视角投影生成一段内心独白。
+
+        与「说 / 做」根本不同:**不推进回合、不被任何人见证、不落盘、不传播**。
+        只读玩家的投影(已剔除 sealed 与他人私有),故内省天然不会泄密。
+        死者无念。LLM 抽风时退回一句朴素的内省,绝不掀翻世界。
+        """
+        if self.canon.query(Proposition.make(self.player_id, "status", "dead")) == TruthValue.TRUE:
+            return "(再无念头浮起。)"
+        view = self.epi.project(self.player_id)
+        try:
+            return reflect_inner(self.canon.character(self.player_id), view, focus, self.provider).strip()
+        except LLMError:
+            here = view.location_name or "此地"
+            return f"(你站在{here},心绪未定,一时也理不出头绪。)"
 
     def _validate_with_retries(self, proposal: ProposedNarration, npc_id, view, player_speech):
         result = ValidationResult(verdict=PASS)

@@ -82,6 +82,17 @@
     return "neutral";
   }
 
+  // 构造一个 <select>(沙盒编辑的下拉:导演律种类 / 连接场景 / 角色落点)。
+  function buildSelect(opts, current) {
+    var sel = el("select", { class: "rl-select" });
+    (opts || []).forEach(function (o) {
+      var op = el("option", { attrs: { value: o.value } }, o.label);
+      if (current != null && o.value === current) op.setAttribute("selected", "selected");
+      sel.appendChild(op);
+    });
+    return sel;
+  }
+
   // =====================================================================
   // AppShell(state, actions, activeId, dark, contentEl)
   // =====================================================================
@@ -275,9 +286,9 @@
     ]);
 
     var badgeGlyph = mode === "say" ? "说" : mode === "act" ? "做" : "想";
-    var placeholder = mode === "say" ? "说出口的话……"
-      : mode === "act" ? "你做了什么(去 X、给出 物、或对话)……"
-      : "心里的念头(仅你可见,不前进回合)……";
+    var placeholder = mode === "say" ? "说出口的话(在场的人会回应)……"
+      : mode === "act" ? "你做的事,如「推开门」;也可「去 茶馆」「给 铜钱 老吴」……"
+      : "心里的念头(仅你可见,不推进回合,会浮起一段心声)……";
 
     var input = el("input", {
       class: "pv-input",
@@ -294,8 +305,8 @@
       if (!t) return;
       input.value = "";
       var m = (actions.getMode ? actions.getMode() : mode);
-      if (m === "say") actions.command("say " + t);
-      else if (m === "act") actions.command(t);
+      if (m === "say") actions.command("say " + t, t);
+      else if (m === "act") actions.command("act " + t, t);
       else actions.think(t);
     }
     input.addEventListener("keydown", function (e) {
@@ -357,10 +368,11 @@
         txt(e.text || "")
       ]);
     }
-    // 想(私念)
+    // 想(私念 / 心声)—— 玩家敲下的念头 vs 引擎浮起的内心独白,标签区分。
     if (kind === "think") {
+      var tag = e.inner ? "心声 · 内心浮起" : "私念 · 仅你可见";
       return el("div", { class: "pv-think" }, [
-        el("div", { class: "pv-think__tag" }, [icon("brain", { size: 12 }), txt("私念 · 仅你可见")]),
+        el("div", { class: "pv-think__tag" }, [icon("brain", { size: 12 }), txt(tag)]),
         el("div", { class: "pv-think__text", text: e.text || "" })
       ]);
     }
@@ -547,6 +559,7 @@
     var characters = (state && state.characters) || [];
     var knows = (state && state.knows) || [];
     var hiddenCount = (state && state.hidden_count) || 0;
+    var locations = (state && state.locations) || [];
 
     // 选中项校验/缺省
     var selected = null;
@@ -565,12 +578,17 @@
         name: c.name, size: "md",
         tone: c.pov ? "seal" : "jade", pov: !!c.pov
       });
-      var badge = c.pov
+      var tail = c.pov
         ? SM.Badge({ tone: "seal", text: "POV" })
-        : el("span", { class: "cv-card__kind", style: { background: "var(--jade)" } });
-      return el("button", {
+        : el("button", {
+            class: "rl-act rl-act--del cv-del", attrs: { type: "button", "aria-label": "删除角色" },
+            onClick: (function (id) {
+              return function (ev) { ev.stopPropagation(); actions.removeCharacter(id); };
+            })(c.id)
+          }, [icon("trash", { size: 15 })]);
+      return el("div", {
         class: "cv-card" + (active ? " is-active" : ""),
-        attrs: { type: "button" },
+        attrs: { role: "button", tabindex: "0" },
         onClick: (function (id) {
           return function () {
             _cvSelected = id;
@@ -584,11 +602,37 @@
           el("div", { class: "cv-card__name", text: c.name }),
           el("div", { class: "cv-card__role", text: c.role || "" })
         ]),
-        badge
+        tail
       ]);
     });
     var listBody = cards.length ? cards : [el("div", { class: "cx-note", text: "名册空空。" })];
-    var list = el("aside", { class: "cv-list" }, [listHd].concat(listBody));
+
+    // —— 添加角色 composer ——
+    var nameInput = el("input", {
+      class: "rl-input", attrs: { type: "text", placeholder: "角色名,如「卖花姑娘」", "aria-label": "新角色名" }
+    });
+    var sumInput = el("input", {
+      class: "rl-input", attrs: { type: "text", placeholder: "一句话性情(可留空)", "aria-label": "性情" }
+    });
+    var locSel = buildSelect(
+      locations.map(function (l) { return { value: l.id, label: l.name }; }), null);
+    function submitChar() {
+      var n = (nameInput.value || "").trim();
+      if (!n) return;
+      var s = sumInput.value;
+      nameInput.value = ""; sumInput.value = "";
+      actions.addCharacter({ name: n, summary: s, location_id: locSel.value || null });
+    }
+    nameInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); submitChar(); }
+    });
+    var compose = el("div", { class: "cv-compose" }, [
+      el("div", { class: "cv-compose__hd" }, [icon("users", { size: 13 }), txt("添加角色")]),
+      nameInput, sumInput, locSel,
+      SM.Button({ variant: "primary", size: "sm", block: true, text: "添加角色", leftIcon: icon("plus", { size: 14 }), onClick: submitChar })
+    ]);
+
+    var list = el("aside", { class: "cv-list" }, [listHd].concat(listBody).concat([compose]));
 
     // —— 右列卷宗 ——
     var dossier;
@@ -686,15 +730,20 @@
     var laws = (state && state.laws) || [];
     var world = (state && state.world) || {};
     var turn = world.turn != null ? world.turn : 0;
+    var locations = (state && state.locations) || [];
+
+    var builtins = laws.filter(function (l) { return l.locked; });
+    var house = laws.filter(function (l) { return !l.locked; });
 
     var head = el("div", { class: "rl-head" }, [
       el("div", {}, [
         el("div", { class: "rl-cloudpill" }, [icon("cloud", { size: 13 }), txt("云端 LLM 执行")]),
-        el("h2", { text: "导演 · 世界律" }),
+        el("h2", { text: "导演 · 世界律与场景" }),
         el("p", {}, [
-          txt("世界律由引擎内置,"),
-          el("b", { text: "只读、不可增删" }),
-          txt("。导演在云端推演叙事,但任何越界都被这几条硬规则在落定前挡下——叙事自由,真实有界。")
+          txt("六条"), el("b", { text: "硬规则" }),
+          txt("由引擎内置、只读 —— 任何越界都在落定前被挡下。此外你可写下"),
+          el("b", { text: "导演律" }),
+          txt("(自然语言世界指令,会融入角色言行),也能在此增删场景与路网。")
         ])
       ]),
       el("div", { class: "rl-status" }, [
@@ -703,11 +752,12 @@
       ])
     ]);
 
+    // ---- 世界律(内置只读 + 自定义导演律可增删)----
     var rulesTop = el("div", { class: "rl-rules__top" }, [
-      el("div", { class: "rl-rules__hd" }, [icon("scroll", { size: 18 }), txt("世界律 · 引擎内置")]),
+      el("div", { class: "rl-rules__hd" }, [icon("scroll", { size: 18 }), txt("世界律")]),
       el("span", { class: "rl-count", text: laws.length + " 条" })
     ]);
-    var ruleList = el("div", { class: "rl-list" }, laws.map(function (law) {
+    var lockedList = el("div", { class: "rl-list" }, builtins.map(function (law) {
       return el("div", { class: "rl-rule rl-rule--locked" }, [
         icon("lock", { size: 15 }),
         el("span", { class: "rl-rule__kind", text: law.kind || "规则" }),
@@ -715,13 +765,96 @@
         el("span", { class: "rl-rule__tag", text: "硬规则" })
       ]);
     }));
-    var note = el("div", { class: "rl-note" }, [
-      icon("cloud", { size: 15 }),
-      txt("能变成硬规则的都变成硬规则,核对从『靠感觉』变成『在不在集合里』。")
-    ]);
-    var rules = el("div", { class: "rl-rules" }, [rulesTop, ruleList, note]);
 
-    return el("div", { class: "wd" }, [head, rules]);
+    var kindSel = buildSelect([
+      { value: "导演", label: "导演" }, { value: "氛围", label: "氛围" },
+      { value: "禁忌", label: "禁忌" }, { value: "节奏", label: "节奏" }
+    ], "导演");
+    var ruleInput = el("input", {
+      class: "rl-input",
+      attrs: { type: "text", placeholder: "写一条导演律,如「天色将晚,村民焦躁」……", "aria-label": "新增导演律" }
+    });
+    function submitRule() {
+      var t = (ruleInput.value || "").trim();
+      if (!t) return;
+      ruleInput.value = "";
+      actions.addRule(t, kindSel.value);
+    }
+    ruleInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); submitRule(); }
+    });
+    var composer = el("div", { class: "rl-composer" }, [
+      kindSel, ruleInput,
+      SM.Button({ variant: "primary", size: "sm", text: "添加", leftIcon: icon("plus", { size: 14 }), onClick: submitRule })
+    ]);
+
+    var houseBody;
+    if (house.length) {
+      houseBody = el("div", { class: "rl-list" }, house.map(function (law) {
+        var del = el("button", {
+          class: "rl-act rl-act--del", attrs: { type: "button", "aria-label": "删除导演律" },
+          onClick: (function (id) { return function () { actions.removeRule(id); }; })(law.id)
+        }, [icon("trash", { size: 16 })]);
+        return el("div", { class: "rl-rule" }, [
+          icon("scroll", { size: 15 }),
+          el("span", { class: "rl-rule__kind", text: law.kind || "导演" }),
+          el("span", { class: "rl-rule__text", text: law.text || "" }),
+          del
+        ]);
+      }));
+    } else {
+      houseBody = el("div", { class: "rl-note" }, [
+        icon("pencil", { size: 15 }),
+        txt("还没有导演律。写一条,给此刻的世界添一层氛围或规矩 —— 它会融入角色的言行。")
+      ]);
+    }
+
+    var rulesCard = el("div", { class: "rl-rules" }, [
+      rulesTop, lockedList,
+      el("div", { class: "rl-subhd" }, [icon("pencil", { size: 14 }), txt("自定义导演律 · 可增删")]),
+      composer, houseBody
+    ]);
+
+    // ---- 场景 · 路网(增删)----
+    var sceneTop = el("div", { class: "rl-rules__top" }, [
+      el("div", { class: "rl-rules__hd" }, [icon("globe", { size: 18 }), txt("场景 · 路网")]),
+      el("span", { class: "rl-count", text: locations.length + " 处" })
+    ]);
+    var locInput = el("input", {
+      class: "rl-input",
+      attrs: { type: "text", placeholder: "新场景名,如「破庙」……", "aria-label": "新增场景" }
+    });
+    var connectSel = buildSelect(
+      [{ value: "", label: "连到…(默认当前地)" }].concat(
+        locations.map(function (l) { return { value: l.id, label: l.name }; })
+      ), "");
+    function submitLoc() {
+      var n = (locInput.value || "").trim();
+      if (!n) return;
+      locInput.value = "";
+      actions.addLocation(n, connectSel.value || null);
+    }
+    locInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); submitLoc(); }
+    });
+    var sceneComposer = el("div", { class: "rl-composer" }, [
+      locInput, connectSel,
+      SM.Button({ variant: "primary", size: "sm", text: "添加", leftIcon: icon("plus", { size: 14 }), onClick: submitLoc })
+    ]);
+    var sceneList = el("div", { class: "rl-list" }, locations.map(function (l) {
+      var del = el("button", {
+        class: "rl-act rl-act--del", attrs: { type: "button", "aria-label": "删除场景" },
+        onClick: (function (id) { return function () { actions.removeLocation(id); }; })(l.id)
+      }, [icon("trash", { size: 16 })]);
+      return el("div", { class: "rl-rule" }, [
+        icon("globe", { size: 15 }),
+        el("span", { class: "rl-rule__text", text: l.name }),
+        del
+      ]);
+    }));
+    var sceneCard = el("div", { class: "rl-rules" }, [sceneTop, sceneComposer, sceneList]);
+
+    return el("div", { class: "wd" }, [head, rulesCard, sceneCard]);
   }
 
   // =====================================================================

@@ -61,6 +61,32 @@ class WorldState(BaseModel):
                 if it.id not in inv:
                     inv.append(it.id)
 
+        elif kind == EventKind.DESPAWN_CHARACTER:
+            # 移出一名角色(沙盒编辑)。其手上的物品落回它最后所在地(holder 置空),
+            # 避免物品悬挂在不存在的持有者上;account-only,replay 一致。
+            target_id = event.payload.get("target") or event.actor_id
+            gone = self.characters.pop(target_id, None)
+            if gone is not None:
+                for it in self.items.values():
+                    if it.holder_id == target_id:
+                        it.holder_id = None
+                        it.location_id = gone.location_id
+
+        elif kind == EventKind.DESPAWN_LOCATION:
+            # 移除一处地点(沙盒编辑)。同时摘掉其它地点对它的连边,
+            # 并把仍留在该地的角色/物品的 location 置空(成为"无处")。
+            target_id = event.payload.get("target")
+            if self.locations.pop(target_id, None) is not None:
+                for loc in self.locations.values():
+                    if target_id in loc.connections:
+                        loc.connections = [c for c in loc.connections if c != target_id]
+                for ch in self.characters.values():
+                    if ch.location_id == target_id:
+                        ch.location_id = None
+                for it in self.items.values():
+                    if it.location_id == target_id:
+                        it.location_id = None
+
         elif kind == EventKind.MOVE:
             ch = self.characters.get(event.actor_id)
             to = event.payload.get("to")

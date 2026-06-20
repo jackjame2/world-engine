@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "world-engine-offline",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["scripts/_preview_offline.py", "--port", "8011"],
+      "port": 8011
+    }
+  ]
+}

@@ -16,6 +16,9 @@ from collections import deque
 from collections.abc import Callable
 
 from world_engine.cli.play import HELP, PLAYER, build_engine, handle_command
+from world_engine.schemas.common import new_id
+from world_engine.schemas.entities import Character, Location, Persona
+from world_engine.schemas.events import Event, EventKind
 from world_engine.validator.rules import DEFAULT_HARD_RULES
 
 # 固定 seed 串(演示可复现;§3.1)
@@ -46,6 +49,7 @@ class WebApp:
         self._lock = threading.RLock()
         self._make = engine_factory
         self._engine = self._make()
+        self._house_rules: list[dict] = []  # 自定义导演律 [{id, kind, text}]
         self._init_session_metrics()
 
     # ---- 本局活指标 + 核对环(§3.4;reset 清零)----------------------------
@@ -131,11 +135,13 @@ class WebApp:
         # hidden_count:玩家当前地点内 sealed 角色 + sealed 物品(仅计数,不含文本)
         hidden_count = self._hidden_count(snap, me.location_id)
 
-        # laws:DEFAULT_HARD_RULES 映射(§3.2)
+        # laws:DEFAULT_HARD_RULES 映射(§3.2)+ 自定义导演律(可增删)
         laws = []
         for rule in DEFAULT_HARD_RULES:
             kind, text = _LAW_MAP.get(rule.name, ("规则", rule.name))
-            laws.append({"id": rule.name, "kind": kind, "text": text})
+            laws.append({"id": rule.name, "kind": kind, "text": text, "locked": True})
+        for r in self._house_rules:
+            laws.append({"id": r["id"], "kind": r["kind"], "text": r["text"], "locked": False})
 
         # facts:从 snapshot 合成的非 sealed 权威事实(§3.1)
         facts = self._build_facts(snap, loc_name, turn)
@@ -178,6 +184,7 @@ class WebApp:
             "render": view.render(),
             "present": present,
             "exits": exits,
+            "locations": [{"id": lid, "name": l.name} for lid, l in snap.locations.items()],
             "inventory": inventory,
             "knows": knows,
             "hidden_count": hidden_count,
@@ -304,6 +311,14 @@ class WebApp:
             return {"type": "noop", "state": self.state()}
 
         with self._lock:
+            # 「想」走内省专线:不推进回合、不被见证、不落盘、不计指标。
+            if raw == "think" or raw.startswith("think "):
+                focus = raw[len("think"):].strip()
+                text = self._engine.reflect(focus or None)
+                return {"type": "reflect", "text": text, "state": self._state_unlocked()}
+
+            # 每回合前把当前导演律注入引擎,随 NPC 生成进入提示词(说/做都生效)。
+            self._engine.world_directives = [r["text"] for r in self._house_rules]
             try:
                 result, msg = handle_command(self._engine, raw)
             except Exception as e:  # 与 cli.play.main 的兜底同义
@@ -383,11 +398,123 @@ class WebApp:
             ],
         }
 
+    # ---- 导演律:自定义世界指令(可增删)----------------------------------
+
+    def add_rule(self, text: str, kind: str = "导演") -> dict:
+        """新增一条自定义导演律。空文本忽略。返回刷新后的世界。"""
+        text = (text or "").strip()
+        with self._lock:
+            if text:
+                self._house_rules.append({
+                    "id": new_id("rule"),
+                    "kind": (kind or "导演").strip()[:6] or "导演",
+                    "text": text[:120],
+                })
+            return self._state_unlocked()
+
+    def remove_rule(self, rule_id: str) -> dict:
+        """删除一条自定义导演律(内置硬规则删不掉:它们不在 _house_rules 里)。"""
+        with self._lock:
+            self._house_rules = [r for r in self._house_rules if r["id"] != rule_id]
+            return self._state_unlocked()
+
+    # ---- 角色 / 场景:沙盒编辑(导演单写者落盘,不推进回合)----------------
+
+    def _author_commit(self, events: list[Event]) -> None:
+        """作者级写入:经导演事务串行落盘 + 知识传播,但**不推进时钟、不计指标**。"""
+        eng = self._engine
+        txn = eng.director.begin_turn(eng.clock.turn)
+        txn.stage(events)
+        committed = eng.director.commit(txn)
+        eng.epi.propagate(committed)
+
+    def add_character(self, name: str, summary: str = "", *, traits=None,
+                      speech_style: str = "", location_id: str | None = None) -> dict:
+        """新增一名 NPC。name 必填;未指定地点则落在玩家当前所在地。"""
+        name = (name or "").strip()
+        with self._lock:
+            if not name:
+                return {"type": "notice", "text": "角色得有个名字。", "state": self._state_unlocked()}
+            snap = self._engine.canon.snapshot()
+            loc = location_id if location_id in snap.locations else None
+            if loc is None:
+                me = snap.characters.get(PLAYER)
+                loc = me.location_id if me is not None else None
+            persona = Persona(
+                summary=(summary or f"{name}").strip(),
+                traits=[t.strip() for t in (traits or []) if t and t.strip()],
+                speech_style=(speech_style or "").strip(),
+            )
+            ch = Character(id=new_id("char"), name=name, persona=persona, location_id=loc)
+            self._author_commit([Event(turn=self._engine.clock.turn,
+                                       kind=EventKind.SPAWN_CHARACTER, payload=ch.model_dump())])
+            out = {"type": "spawned", "id": ch.id, "state": self._state_unlocked()}
+            return out
+
+    def remove_character(self, char_id: str) -> dict:
+        """彻底移出一名角色(玩家角色 POV 不可删)。"""
+        with self._lock:
+            if char_id == PLAYER:
+                return {"type": "notice", "text": "玩家角色(此身即你)不可删除。",
+                        "state": self._state_unlocked()}
+            snap = self._engine.canon.snapshot()
+            if char_id not in snap.characters:
+                return {"type": "notice", "text": "查无此人。", "state": self._state_unlocked()}
+            self._author_commit([Event(turn=self._engine.clock.turn,
+                                       kind=EventKind.DESPAWN_CHARACTER, payload={"target": char_id})])
+            return {"type": "removed", "id": char_id, "state": self._state_unlocked()}
+
+    def add_location(self, name: str, connect_to: str | None = None) -> dict:
+        """新增一处场景;可与一处已存在的相邻地点互连(默认连到玩家当前所在地)。"""
+        name = (name or "").strip()
+        with self._lock:
+            if not name:
+                return {"type": "notice", "text": "场景得有个名字。", "state": self._state_unlocked()}
+            snap = self._engine.canon.snapshot()
+            link = connect_to if connect_to in snap.locations else None
+            if link is None:
+                me = snap.characters.get(PLAYER)
+                link = me.location_id if (me is not None and me.location_id in snap.locations) else None
+            loc = Location(id=new_id("loc"), name=name,
+                           connections=[link] if link else [])
+            events = [Event(turn=self._engine.clock.turn,
+                            kind=EventKind.SPAWN_LOCATION, payload=loc.model_dump())]
+            # 互连:在对侧地点也登记一条反向连边(用一条 spawn 覆盖更新邻居)。
+            if link:
+                neighbor = snap.locations[link]
+                if loc.id not in neighbor.connections:
+                    neighbor.connections = list(neighbor.connections) + [loc.id]
+                    events.append(Event(turn=self._engine.clock.turn,
+                                        kind=EventKind.SPAWN_LOCATION, payload=neighbor.model_dump()))
+            self._author_commit(events)
+            return {"type": "spawned", "id": loc.id, "state": self._state_unlocked()}
+
+    def remove_location(self, loc_id: str) -> dict:
+        """移除一处场景。玩家当前所在地不可删;有角色驻留的场景需先清空(防"无处可去")。"""
+        with self._lock:
+            snap = self._engine.canon.snapshot()
+            me = snap.characters.get(PLAYER)
+            if me is not None and me.location_id == loc_id:
+                return {"type": "notice", "text": "你正身处此地,不能拆掉脚下的场景。",
+                        "state": self._state_unlocked()}
+            if loc_id not in snap.locations:
+                return {"type": "notice", "text": "查无此地。", "state": self._state_unlocked()}
+            residents = [c.name for c in snap.characters.values()
+                         if c.location_id == loc_id and not c.sealed]
+            if residents:
+                return {"type": "notice",
+                        "text": "此地还有人(" + "、".join(residents) + "),先把他们移走或删除。",
+                        "state": self._state_unlocked()}
+            self._author_commit([Event(turn=self._engine.clock.turn,
+                                       kind=EventKind.DESPAWN_LOCATION, payload={"target": loc_id})])
+            return {"type": "removed", "id": loc_id, "state": self._state_unlocked()}
+
     # ---- 重开 --------------------------------------------------------------
 
     def reset(self) -> dict:
-        """重开一局(丢弃当前内存世界,重新装配;本局指标清零)。"""
+        """重开一局(丢弃当前内存世界,重新装配;本局指标 + 自定义导演律清零)。"""
         with self._lock:
             self._engine = self._make()
+            self._house_rules = []
             self._init_session_metrics()
             return self._state_unlocked()

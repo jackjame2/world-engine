@@ -13,6 +13,58 @@ html, body { margin: 0; height: 100%; }
 .pv-read { position: relative; }
 
 /* ============================================================
+   Sandbox authoring add-ons (director rules / scenes / roster).
+   Reuse the vendored .rl-* / .cv-* look; only add what's new.
+   ============================================================ */
+
+/* Sub-heading inside a director rules card (separates locked vs custom). */
+.rl-subhd {
+  display: flex; align-items: center; gap: 7px;
+  margin: 16px 0 10px;
+  font: 600 10px/1 var(--font-sans, sans-serif);
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.rl-subhd svg { color: var(--director, var(--text-muted)); }
+
+/* Two director cards stack with breathing room. */
+.wd > .rl-rules + .rl-rules { margin-top: 18px; }
+
+/* Delete control sits at the right edge of a roster card. */
+.cv-card .cv-del { margin-left: auto; flex: none; }
+
+/* Add-character composer pinned under the roster list. */
+.cv-compose {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 6px 4px; margin-top: 8px;
+  border-top: 1px solid var(--border-hair);
+}
+.cv-compose__hd {
+  display: flex; align-items: center; gap: 6px;
+  font: 600 10px/1 var(--font-sans, sans-serif);
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.cv-compose .rl-input,
+.cv-compose .rl-select { width: 100%; box-sizing: border-box; }
+
+/* Roster scrolls; keep the composer reachable on short viewports. */
+.cv-list { display: flex; flex-direction: column; }
+
+/* ---- Toast (sandbox edit feedback; view-independent) ---- */
+.sk-toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 16px);
+  z-index: 9999; max-width: 80vw;
+  padding: 10px 16px; border-radius: var(--radius-pill, 999px);
+  background: var(--ink-1, #2b2b2b); color: var(--surface, #fbf7ee);
+  font: 14px/1.4 var(--font-serif, serif);
+  box-shadow: var(--shadow-2, 0 8px 24px rgba(0,0,0,.2));
+  opacity: 0; pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease;
+}
+.sk-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ============================================================
    Responsive — SIMING reference is fixed-width; collapse to a
    usable single column on narrow screens. Targets existing
    kit.css classes only; never redefines tokens or sm-* rules.

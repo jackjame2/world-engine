@@ -34,6 +34,6 @@ class WorldView(BaseModel):
             lines.append(f"在场的还有:{names}。")
         else:
             lines.append("四下无人。")
-        if self.known_facts:
-            lines.append(f"你知道的事:{len(self.known_facts)} 条。")
+        # 注:认知条数("你知道的事:N 条")已从画面移除 —— 认知集合改由右侧栏
+        # 「你所知道的」可视化承载,画面只留场景与在场者,叙事更干净。
         return "\n".join(lines)

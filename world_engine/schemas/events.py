@@ -18,6 +18,10 @@ class EventKind(str, Enum):
     SPAWN_LOCATION = "spawn_location"
     SPAWN_CHARACTER = "spawn_character"
     SPAWN_ITEM = "spawn_item"
+    # 导演/作者:把已登场的角色或地点从世界中移除(沙盒编辑;账本回放一致)。
+    # append-only:移除也是一条事件,replay 时折叠掉对应实体,世界仍可纯由账本重建。
+    DESPAWN_CHARACTER = "despawn_character"
+    DESPAWN_LOCATION = "despawn_location"
     MOVE = "move"
     SPEAK = "speak"
     GIVE = "give"

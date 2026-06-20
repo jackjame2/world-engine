@@ -23,6 +23,24 @@
     });
   }
 
+  // ---- 轻提示(沙盒编辑反馈;自动消失,不依赖当前视图)----------------------
+  var _toastTimer = null;
+  function toast(msg) {
+    if (!msg) return;
+    var id = "sk-toast";
+    var node = document.getElementById(id);
+    if (!node) {
+      node = document.createElement("div");
+      node.id = id;
+      node.setAttribute("role", "status");
+      document.body.appendChild(node);
+    }
+    node.textContent = String(msg);
+    node.className = "sk-toast is-on";
+    if (_toastTimer) clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(function () { node.className = "sk-toast"; }, 2600);
+  }
+
   // ---- 叙事日志 helpers ------------------------------------------------------
   function pushLog(entry) { log.push(entry); }
 
@@ -41,6 +59,7 @@
           pushLog({ kind: "reject", text: "这一步不合规,被引擎挡下", reason: why });
         }
         break;
+      case "reflect": pushLog({ kind: "think", text: r.text, inner: true }); break;
       case "notice": pushLog({ kind: "notice", text: r.text }); break;
       case "help": pushLog({ kind: "notice", text: r.text }); break;
       case "error": pushLog({ kind: "error", text: r.text }); break;
@@ -74,22 +93,62 @@
       render();
     },
 
-    // 本地私念:不调后端、不前进回合,仅推一条 think 条目。
+    // 私念:走后端内省专线(不推进回合、不被见证)。先推玩家这一念,再由
+    // logResult 把引擎回的"心声"接上。
     think: function (text) {
       var t = (text || "").trim();
-      if (!t) return;
-      pushLog({ kind: "think", text: t, you: true, mode: "think" });
-      render();
+      return actions.command("think " + t, t);
     },
 
+    // 沙盒编辑通用入口:POST → 用回包刷新 state → 重绘(停留在当前视图)。
+    // 后端任何 notice(如"玩家不可删")也会被翻成一条提示。
+    authoring: function (path, body) {
+      if (busy) return Promise.resolve();
+      busy = true;
+      return api(path, body || {}).then(function (r) {
+        if (r && r.state) state = r.state;
+        // 编辑被后端拦下(带原因,如"玩家不可删"/"此地还有人")→ 弹一条轻提示。
+        if (r && r.type === "notice" && r.text) toast(r.text);
+        render();
+      }).catch(function (e) {
+        toast("操作失败:" + e.message);
+        render();
+      }).then(function () {
+        busy = false;
+      });
+    },
+
+    addRule: function (text, kind) {
+      var t = (text || "").trim();
+      if (!t) return Promise.resolve();
+      return actions.authoring("/api/rule/add", { text: t, kind: kind || "导演" });
+    },
+    removeRule: function (id) { return actions.authoring("/api/rule/remove", { id: id }); },
+
+    addCharacter: function (spec) {
+      spec = spec || {};
+      if (!(spec.name || "").trim()) return Promise.resolve();
+      return actions.authoring("/api/character/add", spec);
+    },
+    removeCharacter: function (id) { return actions.authoring("/api/character/remove", { id: id }); },
+
+    addLocation: function (name, connectTo) {
+      if (!(name || "").trim()) return Promise.resolve();
+      return actions.authoring("/api/location/add", { name: name, connect_to: connectTo || null });
+    },
+    removeLocation: function (id) { return actions.authoring("/api/location/remove", { id: id }); },
+
     // 跑一条命令:禁并发 → 推玩家条目 → POST → 推结果条目 → 更新 state → 渲染。
-    command: function (raw) {
+    // `shownAs`(可选)= 玩家条目里展示的文字;省略则用整条命令。这样
+    // "say/act/think" 前缀只发给后端,不会泄进画面(界面只显示玩家真正说/做/想的话)。
+    command: function (raw, shownAs) {
       var cmd = (raw || "").trim();
       if (!cmd || busy) return Promise.resolve();
       busy = true;
 
       // 玩家这一步进 log(保留触发它的 mode,供视图区分 say/act)。
-      pushLog({ kind: "player", who: "you", you: true, text: cmd, mode: mode });
+      var shown = (shownAs != null ? shownAs : cmd);
+      pushLog({ kind: "player", who: "you", you: true, text: shown, mode: mode });
       render();
 
       return api("/api/command", { command: cmd }).then(function (r) {
