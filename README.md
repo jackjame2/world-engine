@@ -32,8 +32,11 @@ python -m venv .venv
 # 4) 跑骨架演示(装配世界 + 空回合 + 不变量校验)
 .venv\Scripts\python.exe -m world_engine.bootstrap
 
-# 5) 跑测试(91 个,全程离线)
+# 5) 跑测试(160 个,全程离线)
 .venv\Scripts\python.exe -m pytest
+
+# 6)(M4)导演演示:多 NPC 经事务排队 + sealed 秘密懒生成→择机 reveal
+.venv\Scripts\python.exe -m world_engine.director.demo
 
 # 4)(M3)记忆与遗忘演示:主角刻骨 / 龙套过耳 / 支线被一次回溯重评救回
 .venv\Scripts\python.exe -m world_engine.memory.demo
@@ -47,7 +50,7 @@ world_engine/        # 主包(分层见开发文档 §11)
 ├── canon/           # 事实权威:事件账本 + 当前状态投影(三值查询)
 ├── epistemics/      # 脊柱:视角投影 + 认知边界成员判定(防泄密)
 ├── memory/          # 记忆与遗忘(M3)
-├── director/        # 导演:单写者事务(剧情/秘密在 M4)
+├── director/        # 导演:单写者事务 + 剧情推进 + sealed 秘密(M4;turn loop 暂用最小版)
 ├── validator/       # 核对管线:四条硬规则 + 裁决
 ├── generation/      # 生成:投影上下文产出 / 抽取 / 重写
 ├── engine/          # 回合编排:run_turn + 时钟
@@ -56,7 +59,7 @@ world_engine/        # 主包(分层见开发文档 §11)
 ├── config/          # 全局配置 + .env 加载
 ├── cli/             # 最小可玩闭环入口 play.py
 └── bootstrap.py     # 最小世界引导 + 空回合演示
-tests/               # pytest 测试(91 个,离线)
+tests/               # pytest 测试(160 个,离线)
 scripts/             # llm_smoketest.py 等
 docs/                # 决策记录(ADR)、问题日志、进度报告
 ```

@@ -70,6 +70,11 @@ M0 打 tag 前跑了一轮多智能体评审(correctness / design-adherence / py
   与并行 agent 冲突最小。代价:要等 M1(turn loop)/M2(epistemics 投影)落地后才能端到端跑。
 - **配套**:sealed 事实承载见 [ADR 0007](adr/0007-sealed-facts-in-ledger.md);单写者冲突模型见
   [ADR 0008](adr/0008-single-writer-conflict-model.md)。
+- **合并时**:开发结束准备合并时,main 已前进到带 M1+M3(还带了 M1 turn loop 在用的最小导演
+  `SimpleDirector`/`SimpleTransaction`)。经作者再次确认采**叠加式集成(低风险)**:把 M4 变基到
+  当前 main,turn loop + `SimpleDirector` **原样不动**;M4 的事务实现挪到 `director/story_director.py`
+  (避免与 main 的 `director/transaction.py` 撞名),`director/base.py` 取 main 版(协议本就一致),
+  `__init__` 合并导出两套;ADR 撞号改用 0007/0008。叠加后全量 **160 测试全绿**。
 - **状态**:已解决。
 
 ## [M4-评审] 2026-06-20 — 多智能体对抗式评审:22 条确认缺陷(0 阻断)
