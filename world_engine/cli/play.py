@@ -22,7 +22,9 @@ from world_engine.director.director import SimpleDirector
 from world_engine.engine.clock import Clock
 from world_engine.engine.loop import Engine
 from world_engine.epistemics.store import InMemoryEpistemics
+from world_engine.genesis import ExpansionConfig, make_genesis
 from world_engine.llm.factory import make_provider
+from world_engine.llm.stub import StubProvider
 from world_engine.schemas.entities import Character, Item, Location, Persona
 from world_engine.schemas.events import Event, EventKind
 
@@ -64,7 +66,12 @@ def build_engine() -> Engine:
     director = SimpleDirector(canon, PLAYER)
     load_dotenv()
     provider = make_provider(load_llm_settings_from_env())
-    return Engine(canon, epi, director, provider, Clock(), PLAYER)
+    # M7 涌现式生成:玩家走进空场时,世界自发生成新人物登场(只在"无人之地"触发,
+    # 不打扰预置好的村口广场)。真实模型 → LLMWorldsmith 即兴发明;离线 Stub →
+    # StubWorldsmith 确定性人物,故离线也能演示"自发生成"。见 ADR 0012。
+    protocol = "stub" if isinstance(provider, StubProvider) else "llm"
+    genesis = make_genesis(provider=provider, config=ExpansionConfig(enabled=True), protocol=protocol)
+    return Engine(canon, epi, director, provider, Clock(), PLAYER, genesis=genesis)
 
 
 # ---- 名称解析 --------------------------------------------------------------

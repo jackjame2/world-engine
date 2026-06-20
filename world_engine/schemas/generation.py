@@ -17,6 +17,10 @@ class ClaimType(str, Enum):
     KNOWS = "knows"  # 角色表现得"知道"某命题
     ASSERTION = "assertion"  # 文本陈述的事实
     DIALOGUE = "dialogue"  # 台词
+    # M7 涌现式生成:运行时自发铸造新实体的存在性 / 引用 / 降生声明(只供 GenesisRule 裁决,
+    # 其余硬规则按 type 一律跳过;见 ADR 0012)。
+    SPAWN = "spawn"  # (id, "exists"/"at_location"/"connects"/"held_by"/"born_life"/"sealed", …)
+    SPAWN_INTRODUCED = "spawn_introduced"  # 某在场角色"引荐"新实体(by=引荐者, object=新实体 id)
 
 
 class Claim(BaseModel):
