@@ -5,6 +5,8 @@
 
 详尽设计见 [`世界引擎_开发文档.md`](世界引擎_开发文档.md)。
 
+> **English (TL;DR).** WorldEngine is not an AI that writes novels *for* you — it is an engine that lets you **build a world and live inside it fairly**. Facts live in a local, structured, append-only canon; the LLM only proposes prose and plot, and every proposal is adjudicated against hard rules before it becomes real. It is **fail-closed**: when in doubt, it refuses rather than let a contradiction through. Everything — NPCs *and* the player — is a "character with an epistemic boundary," so the same projection mechanism keeps NPCs from leaking secrets and keeps the player from seeing the hidden cards. Runs fully offline with a deterministic stub (no API key needed); plug in any Anthropic / OpenAI-compatible endpoint to use a real model. Quickstart is below.
+
 ## 三条铁律
 
 1. **LLM 提议,Canon 裁决** —— 事实留在本地结构化档案,LLM 只生成文字与提议剧情。
@@ -113,3 +115,18 @@ docs/                # 决策记录(ADR)、问题日志、进度报告
 > 剧情推进、sealed 秘密三件套已实现并单测(`python -m world_engine.director.demo` 看闭环)。
 > 与在用的 M1 turn loop **并存**:后者仍用最小版 `SimpleDirector`,把 `StoryDirector`
 > 接进 turn loop(相遇/秘密进到可玩闭环)是下一步。详见 [`docs/progress/M4.md`](docs/progress/M4.md)。
+
+## 贡献 / Contributing
+
+欢迎 issue 与 PR。请遵循上文「开发约定」:每个功能点走独立分支,关键技术选型补 ADR,
+改动尽量带离线测试(`python -m pytest` 全程不依赖网络)。
+
+Issues and pull requests are welcome. Please follow the conventions above: one branch per
+change, record notable design decisions as an ADR under [`docs/adr/`](docs/adr/), and keep
+the test suite green (`python -m pytest` runs fully offline, no network or API key required).
+
+## 许可证 / License
+
+本项目以 [MIT 许可证](LICENSE) 开源 — 自由使用、修改与分发,保留版权与许可声明即可。
+
+Released under the [MIT License](LICENSE).
