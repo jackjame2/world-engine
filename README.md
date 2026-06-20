@@ -32,7 +32,7 @@ python -m venv .venv
 # 4) 跑骨架演示(装配世界 + 空回合 + 不变量校验)
 .venv\Scripts\python.exe -m world_engine.bootstrap
 
-# 5) 跑测试(205 个,全程离线)
+# 5) 跑测试(291 个,全程离线)
 .venv\Scripts\python.exe -m pytest
 
 # 6)(M4)导演演示:多 NPC 经事务排队 + sealed 秘密懒生成→择机 reveal
@@ -43,6 +43,9 @@ python -m venv .venv
 
 # 8)(M2)认知脊柱演示:多 NPC 投影 / 知识传播 / 认知核对 / false_belief 可照说
 .venv\Scripts\python.exe -m world_engine.scenarios
+
+# 9)(M7)涌现式生成演示:空屋里"环顾" → 世界自发长出一个新角色登场(离线确定性)
+.venv\Scripts\python.exe -m world_engine.genesis.demo
 ```
 
 ## 加固核对与红队基线(里程碑 M5 / M6)
@@ -104,6 +107,7 @@ docs/                # 决策记录(ADR)、问题日志、进度报告
 | **M4** | 导演(事务/推进/秘密) | 🧩 模块落地(`v0.4.0-m4`;StoryDirector/dramaturge/secrets,turn loop 接线待定) |
 | **M5** | 加固核对(指标驱动) | ✅ 完成 |
 | **M6** | 一致性红队与回归基线(崩坏率门禁) | ✅ 完成 |
+| **M7** | 涌现式生成(自发生成角色/场景) | ✅ 完成(`world_engine/genesis/`;运行时 `SPAWN_*` 提案过核对;见 [progress/M7](docs/progress/M7.md)) |
 
 > M4 说明:按"叠加式模块"落进已带 M1/M3 的 main —— 单写者事务(多 NPC 写-写冲突决议)、
 > 剧情推进、sealed 秘密三件套已实现并单测(`python -m world_engine.director.demo` 看闭环)。

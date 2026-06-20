@@ -34,7 +34,7 @@ class TurnResult:
 class Engine:
     """回合引擎。装配:canon + epistemics + director + LLM provider + clock。"""
 
-    def __init__(self, canon, epi, director, provider, clock, player_id, max_retries: int = 2) -> None:
+    def __init__(self, canon, epi, director, provider, clock, player_id, max_retries: int = 2, genesis=None) -> None:
         self.canon = canon
         self.epi = epi
         self.director = director
@@ -42,6 +42,9 @@ class Engine:
         self.clock = clock
         self.player_id = player_id
         self.max_retries = max_retries
+        # M7 涌现式生成(opt-in,鸭子类型注入:.policy.advise / .worldsmith.propose)。
+        # 缺省 None ⇒ run_turn 整段跳过,行为与 M1–M6 字节级一致。见 ADR 0012。
+        self.genesis = genesis
 
     def run_turn(self, intent_events: list[Event] | None = None, player_speech: str | None = None) -> TurnResult:
         intent_events = list(intent_events or [])
@@ -72,6 +75,12 @@ class Engine:
                 )
             txn.stage(intent_events)
 
+        # ①·涌现式生成(M7,opt-in):导演式确定性决策 → LLM 措辞 → 过核对 → 单写者暂存。
+        # genesis=None 时整段跳过;落盘仍在 ③ 的 director.commit(单写者),节奏 / 产量据实结算。
+        pending_genesis = None
+        if self.genesis is not None:
+            pending_genesis = self._expand_world(txn, present)
+
         # ② 登场 NPC 生成 + 核对(带理由重写,超限则 STALL → 该 NPC 沉默)
         npc_lines = []
         for npc_id in present:
@@ -92,6 +101,8 @@ class Engine:
 
         # ③ 单写者落盘 → ④ 知识传播 → ⑤ 出画面
         committed = self.director.commit(txn)
+        if pending_genesis is not None:
+            self._settle_genesis(pending_genesis, committed)
         self.epi.propagate(committed)
         self.clock.tick()
         return TurnResult(
@@ -100,6 +111,43 @@ class Engine:
             npc_lines=npc_lines,
             committed=committed,
         )
+
+    def _expand_world(self, txn, present: list):
+        """涌现式生成(M7,见 ADR 0012):确定性决策 → LLM 措辞 → 过核对 → 单写者暂存。
+
+        Genesis 只"提议":真正落盘仍在 ③ 的 ``director.commit``(单写者唯一写口)。任一环节
+        不成(无候选 / 生成失败 / 核对不过)→ 本回合不涌现(fail-closed),绝不半生半成。
+        返回 ``(req, spawn_ids)`` 供落盘后据实结算节奏 / 产量;无涌现则返回 ``None``。
+        """
+        policy, worldsmith = self.genesis.policy, self.genesis.worldsmith
+        req = policy.advise(self.canon.snapshot(), self.clock.turn, self.player_id, present)
+        if req is None:
+            return None
+        proposal = worldsmith.propose(req, self.canon)
+        if proposal is None:
+            policy.note_rejected(self.clock.turn)
+            return None
+        result = pipeline.validate(proposal.claims, self.canon, self.epi)
+        if result.verdict != PASS:
+            policy.note_rejected(self.clock.turn)
+            return None
+        txn.stage(proposal.events)
+        # 仅 SPAWN_* 事件的 payload 带 'id'(PERCEIVE 桥带的是 'perceived'),据此取涌现实体 id。
+        spawn_ids = [e.payload["id"] for e in proposal.events if e.payload.get("id")]
+        return (req, spawn_ids)
+
+    def _settle_genesis(self, pending, committed: list) -> None:
+        """落盘后据实结算涌现节奏 / 产量(见 ADR 0012)。
+
+        涌现实体真的进了账本(单写者未将其作 FIFO 冲突丢弃)才记一次产出;否则按拒退避
+        —— 让 ``max_population`` / 间隔计数始终对齐**真正落盘**的现实,不被丢弃的提案污染。
+        """
+        req, spawn_ids = pending
+        landed = {e.payload.get("id") for e in committed}
+        if any(sid in landed for sid in spawn_ids):
+            self.genesis.policy.note_committed(req)
+        else:
+            self.genesis.policy.note_rejected(self.clock.turn)
 
     def _validate_with_retries(self, proposal: ProposedNarration, npc_id, view, player_speech):
         result = ValidationResult(verdict=PASS)

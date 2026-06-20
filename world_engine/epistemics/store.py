@@ -315,4 +315,10 @@ def _event_to_proposition(e: Event) -> Proposition | None:
         return Proposition.make(e.payload["target"], "status", "dead")
     if e.kind == EventKind.GIVE and e.payload.get("to") and e.payload.get("item"):
         return Proposition.make(e.payload["to"], "holds", e.payload["item"])
+    # M7 涌现知识桥:公开涌现时与 SPAWN_* 同批落一条 PERCEIVE,使见证者经既有 witness→knowledge
+    # 机制合法 knows 新实体(远处角色无此事件故不泄露;sealed 涌现 witnesses=[] 不发桥)。见 ADR 0012。
+    if e.kind == EventKind.PERCEIVE and e.payload.get("perceived"):
+        return Proposition.make(
+            e.payload["perceived"], e.payload.get("predicate", "location"), e.payload.get("object")
+        )
     return None
