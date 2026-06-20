@@ -70,13 +70,20 @@ def build_engine() -> Engine:
 # ---- 名称解析 --------------------------------------------------------------
 
 def _resolve(snap_dict, token: str) -> str | None:
-    """按 id 精确、或按 name 包含匹配,解析到一个实体 id。"""
-    if token in snap_dict:
+    """解析到一个实体 id。sealed 实体一律不可寻址(玩家既看不见也不能对其下手)。
+
+    优先精确名匹配,再退化到包含匹配;多个包含匹配时返回 None(歧义不臆测)。
+    """
+    def _ok(obj):
+        return not getattr(obj, "sealed", False)
+
+    if token in snap_dict and _ok(snap_dict[token]):
         return token
-    for eid, obj in snap_dict.items():
-        if token and token in getattr(obj, "name", ""):
-            return eid
-    return None
+    exact = [eid for eid, o in snap_dict.items() if _ok(o) and getattr(o, "name", "") == token]
+    if exact:
+        return exact[0]
+    contains = [eid for eid, o in snap_dict.items() if _ok(o) and token and token in getattr(o, "name", "")]
+    return contains[0] if len(contains) == 1 else None
 
 
 HELP = __doc__
@@ -106,7 +113,9 @@ def handle_command(engine: Engine, raw: str):
         item = _resolve(snap.items, parts[1])
         who = _resolve(snap.characters, parts[2])
         if item is None or who is None:
-            return None, "give 的物品或对象无法识别。"
+            return None, "give 的物品或对象无法识别(或对方不在、身份隐藏)。"
+        if who == PLAYER:
+            return None, "不能把东西给自己。"
         ev = Event(turn=engine.clock.turn, kind=EventKind.GIVE, actor_id=PLAYER, payload={"item": item, "to": who})
         return engine.run_turn([ev], None), None
     if cmd == "say" and len(parts) >= 2:
@@ -144,7 +153,11 @@ def main() -> int:
             break
         if not raw.strip():
             continue
-        result, msg = handle_command(engine, raw)
+        try:
+            result, msg = handle_command(engine, raw)
+        except Exception as e:  # 兜底:任何意外都不该掀翻整局世界(in-memory,无持久化)
+            print(f"  ⚠ 这一步出错了({e.__class__.__name__}: {e});世界状态已保留,请重试。")
+            continue
         if msg == "__quit__":
             break
         if msg:

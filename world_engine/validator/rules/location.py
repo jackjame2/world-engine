@@ -26,7 +26,13 @@ class LocationRule:
             if actor is None or actor.location_id is None:
                 continue  # 当前位置未知,无从判定相邻性(放行,留待其它规则)
             here = snap.locations.get(actor.location_id)
-            if here is not None and target != actor.location_id and target not in here.connections:
+            if here is None:
+                # 当前位置 id 悬空 → 无法核对相邻性 → fail-closed 拒绝(不静默放行)
+                out.append(Violation(rule=self.name, severity="hard",
+                                     reason=f"{c.by} 的当前位置 {actor.location_id} 无法解析,无法核对相邻性",
+                                     proposition=c.proposition))
+                continue
+            if target != actor.location_id and target not in here.connections:
                 out.append(Violation(rule=self.name, severity="hard",
                                      reason=f"{c.by} 无法从 {actor.location_id} 直接到达 {target}(不相邻)",
                                      proposition=c.proposition))

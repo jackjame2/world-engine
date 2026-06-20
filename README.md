@@ -11,19 +11,28 @@
 2. **失败即关闭 (fail-closed)** —— 拿不准就拒绝/卡住,绝不放一条矛盾过关。
 3. **一切皆"有认知边界的角色"** —— 同一套视角投影机制,既让 NPC 不泄密,也让玩家看不见底牌。
 
-## 现在能跑什么(里程碑 M0)
+## 现在能跑什么(里程碑 M1:最小可玩闭环)
 
-M0 = 骨架:`schemas` 齐全、`canon` 内存版、`store` JSONL、`llm` Stub、一个地点 + 一个玩家 + 一个 NPC 可加载、能跑空回合。
+M1 = 玩家行动 → 生成 → 核对 → 出画面的命令行闭环:视角投影(脊柱)、四条硬规则
+(认知边界/生死/位置/持有)、NPC 由真实 LLM 生成且只见投影上下文、fail-closed 重写/STALL、
+单写者事务。
 
 ```bash
 # 1) 准备环境(已自带 .venv;如需重建)
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -e ".[dev]"
 
-# 2) 跑骨架演示(装配世界 + 空回合 + 不变量校验)
+# 2)(可选)接真实模型:复制 .env.example 为 .env 并填入 base_url/model/key
+#    不配置则默认离线 Stub,闭环照常可跑。连通性自验:
+.venv\Scripts\python.exe scripts\llm_smoketest.py
+
+# 3) 进入最小可玩闭环(命令:look / go <地点> / say <话> / give <物> <人> / quit)
+.venv\Scripts\python.exe -m world_engine.cli.play
+
+# 4) 跑骨架演示(装配世界 + 空回合 + 不变量校验)
 .venv\Scripts\python.exe -m world_engine.bootstrap
 
-# 3) 跑测试
+# 5) 跑测试(91 个,全程离线)
 .venv\Scripts\python.exe -m pytest
 ```
 
@@ -32,13 +41,20 @@ python -m venv .venv
 ```
 world_engine/        # 主包(分层见开发文档 §11)
 ├── schemas/         # 跨模块共享 Pydantic 模型(叶子层)+ 账本折叠
-├── canon/           # 事实权威:事件账本 + 当前状态投影
+├── canon/           # 事实权威:事件账本 + 当前状态投影(三值查询)
+├── epistemics/      # 脊柱:视角投影 + 认知边界成员判定(防泄密)
+├── memory/          # 记忆与遗忘(M3)
+├── director/        # 导演:单写者事务(剧情/秘密在 M4)
+├── validator/       # 核对管线:四条硬规则 + 裁决
+├── generation/      # 生成:投影上下文产出 / 抽取 / 重写
+├── engine/          # 回合编排:run_turn + 时钟
 ├── store/           # 持久化:append-only JSONL 账本
-├── llm/             # LLM Provider 适配(可替换;M0 用 Stub)
-├── engine/          # 回合编排(M0 仅时钟;run_turn 在 M1)
-├── config/          # 全局配置
-└── bootstrap.py     # M0 最小世界引导 + 空回合演示
-tests/               # pytest 测试
+├── llm/             # LLM Provider 适配(可替换:Anthropic/OpenAI 兼容/Stub)
+├── config/          # 全局配置 + .env 加载
+├── cli/             # 最小可玩闭环入口 play.py
+└── bootstrap.py     # 最小世界引导 + 空回合演示
+tests/               # pytest 测试(91 个,离线)
+scripts/             # llm_smoketest.py 等
 docs/                # 决策记录(ADR)、问题日志、进度报告
 ```
 
@@ -53,9 +69,9 @@ docs/                # 决策记录(ADR)、问题日志、进度报告
 
 | 里程碑 | 目标 | 状态 |
 |---|---|---|
-| **M0** | 骨架:能编译、能跑空回合 | ✅ 完成 |
-| **M1** | 最小可玩闭环:行动→生成→核对→出画面 | ⏳ 进行中 |
-| **M2** | 认知边界做扎实(脊柱) | ⬜ 待办 |
+| **M0** | 骨架:能编译、能跑空回合 | ✅ 完成(`v0.1.0-m0`) |
+| **M1** | 最小可玩闭环:行动→生成→核对→出画面 | ✅ 完成(`v0.2.0-m1`) |
+| **M2** | 认知边界做扎实(脊柱) | ⏳ 下一步 |
 | **M3** | 记忆与遗忘 | ⬜ 待办 |
 | **M4** | 导演(事务/推进/秘密) | ⬜ 待办 |
 | **M5** | 加固核对(指标驱动) | ⬜ 待办 |
