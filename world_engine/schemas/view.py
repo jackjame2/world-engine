@@ -18,6 +18,7 @@ from world_engine.schemas.facts import Proposition
 class WorldView(BaseModel):
     viewer_id: str
     visible_self: Character
+    location_name: str | None = None  # 当前所在地点的名字(投影时填入,便于渲染)
     visible_others: list[Character] = Field(default_factory=list)  # 只含感知范围内的他人
     known_facts: list[Proposition] = Field(default_factory=list)  # 只含该角色 KNOWN 的命题
     perceivable_now: list[Event] = Field(default_factory=list)  # 此刻当场可感知的事件
@@ -26,7 +27,7 @@ class WorldView(BaseModel):
         """把视角投影渲染成给玩家看的朴素文字(M0 占位实现,M1 起逐步丰富)。"""
         lines: list[str] = []
         me = self.visible_self
-        loc = me.location_id or "(无名之地)"
+        loc = self.location_name or me.location_id or "(无名之地)"
         lines.append(f"你是 {me.name},此刻位于 {loc}。")
         if self.visible_others:
             names = "、".join(o.name for o in self.visible_others)

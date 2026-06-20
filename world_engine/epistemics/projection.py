@@ -31,6 +31,8 @@ def build_world_view(canon, epi, view_for: str, perceivable_now=None) -> WorldVi
         raise KeyError(f"无法为未知角色投影视角: {view_for}")
 
     here = viewer.location_id
+    here_loc = snap.locations.get(here) if here is not None else None
+    location_name = here_loc.name if here_loc is not None else None
     visible_others = [
         c
         for cid, c in snap.characters.items()
@@ -73,6 +75,7 @@ def build_world_view(canon, epi, view_for: str, perceivable_now=None) -> WorldVi
     return WorldView(
         viewer_id=view_for,
         visible_self=viewer,
+        location_name=location_name,
         visible_others=visible_others,
         known_facts=filtered,
         perceivable_now=events,
