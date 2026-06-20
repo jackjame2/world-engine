@@ -23,6 +23,9 @@ htmlcov/
 saves/
 *.jsonl
 
+# 大型二进制资产(设计稿/导出包等;如需纳入应走 Git LFS)
+*.zip
+
 # 编辑器
 .vscode/
 .idea/

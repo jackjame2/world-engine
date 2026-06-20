@@ -61,6 +61,19 @@ M0 打 tag 前跑了一轮多智能体评审(correctness / design-adherence / py
   都是按当前 schema 现写现读,不存在版本错位。**决策推迟到持久化加固阶段**(账本跨版本
   耐久性真正变重要时),届时再定 `extra='forbid'` + 版本标记 或 显式文档化容忍策略。
 
+## [M1] 2026-06-20 — 接真实 LLM:无密钥、无 SDK、网关契约未知
+
+- **现象**:用户选"现在接真实 LLM",但环境无任何 API Key、venv 无 HTTP/SDK 库,
+  唯一本地入口是 openclaw 网关(:18789,实际跑 DeepSeek,契约未知)。
+- **决策**:协议无关的 urllib 零依赖适配层(Anthropic + OpenAI 兼容)+ Stub 离线默认;
+  密钥只从环境变量读、绝不入码/入库;HTTP 经可注入 transport 以离线单测。
+  详见 [ADR 0005](adr/0005-llm-provider-strategy.md)。
+- **安全**:不让用户在对话里贴密钥(会进 transcript);改为 `.env`(已 gitignore)+
+  `.env.example` 文档化。
+- **遗留**:真实联网连通性待用户配置 `.env` 后跑 `scripts/llm_smoketest.py` 自验
+  (我无密钥,无法代跑)。
+- **状态**:适配层已交付(47 测试全绿,含 15 个离线 provider 测试);真实连通性待用户自验。
+
 ## [M0] 2026-06-20 — 可变默认值共享风险
 
 - **现象**:文档 schema 写 `traits: list[str] = []`、`memory: MemoryProfile = MemoryProfile()`。
