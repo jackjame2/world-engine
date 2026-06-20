@@ -27,6 +27,23 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pytest
 ```
 
+## 加固核对与红队基线(里程碑 M5 / M6)
+
+> ⚠️ 并行开发说明:M5/M6 在独立 worktree 先行落地,**只依赖协议契约 + M0 schemas**,
+> 不内含 M1–M4 的具体实现(认知边界/生死/位置规则、生成、导演、回合循环等由其余分支产出)。
+> 因此本树里 M5 的硬规则现成生效的是 `possession`/`timeline`/`soft` 三类;依赖 M1 的样本会
+> **优雅跳过并点名**,待 M1 合并后由 `build_default_pipeline` 自动接上(见 [ADR 0005](docs/adr/0005-m5-hardening-contracts.md)/[0006](docs/adr/0006-m6-redteam-baseline.md))。
+
+```bash
+# 跑一致性红队回归:打印记分卡,崩坏率非 0 则退出码 1(可接 CI)
+.venv\Scripts\python.exe -m world_engine.qa
+```
+
+- **M5 加固核对**(`world_engine/validator/`):扩硬规则(持有/时序)、软核对带 grounding +
+  交叉裁判、崩坏率/软核对触发率指标看板。详见 [M5 进度报告](docs/progress/M5.md)。
+- **M6 红队基线**(`world_engine/qa/`):带金标签的对抗语料 + 崩坏率=0 门禁。
+  详见 [M6 进度报告](docs/progress/M6.md)。
+
 ## 目录
 
 ```
@@ -58,4 +75,5 @@ docs/                # 决策记录(ADR)、问题日志、进度报告
 | **M2** | 认知边界做扎实(脊柱) | ⬜ 待办 |
 | **M3** | 记忆与遗忘 | ⬜ 待办 |
 | **M4** | 导演(事务/推进/秘密) | ⬜ 待办 |
-| **M5** | 加固核对(指标驱动) | ⬜ 待办 |
+| **M5** | 加固核对(指标驱动) | ✅ 完成 |
+| **M6** | 一致性红队与回归基线(崩坏率门禁) | ✅ 完成 |
