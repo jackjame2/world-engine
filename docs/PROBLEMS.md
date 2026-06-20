@@ -67,3 +67,38 @@ M0 打 tag 前跑了一轮多智能体评审(correctness / design-adherence / py
 - **根因**:可变默认在某些场景会被多实例共享(Pydantic v2 对模型实例默认尤其要当心)。
 - **解决**:统一改用 `Field(default_factory=...)`,由 `test_schemas.py` 验证实例间默认独立。
 - **状态**:已解决。
+
+## [M3] 2026-06-20 — M3 先于 M1/M2:用窄端口让记忆子系统自洽、可选择性合并
+
+- **现象**:需求是先做 M3,但 M3(记忆/遗忘)依赖 M2 的 `Knowledge`/`epistemics` 与 M1 的
+  turn loop;且 M1/M2 另有一路并行开发,直接依赖会抢 `epistemics/` 命名空间、合并必冲突。
+- **解决**:`memory` 只依赖 `schemas/` 与自有的窄端口 `KnowledgeBackend`(并附内存参考实现),
+  不绑定具体 `epistemics`。改动局限于 `memory/` + `tests/test_memory.py` + 文档,与 M1/M2 零文件重叠。
+  详见 [ADR 0005](adr/0005-memory-knowledge-backend-port.md)、[progress/M3](progress/M3.md)。
+- **状态**:已解决。
+
+## [M3-评审] 2026-06-20 — 多智能体对抗式评审:15 发现,确认 11(1 阻断,已修)
+
+M3 合并前跑了四维评审(correctness / design-adherence / pydantic-python / test-quality),
+每条发现再经独立对抗式复核(默认"先证伪")并现场复现。确认 11 条,**已全部处置,0 残留阻断**。
+
+**已修(merge-blocking):**
+
+- **回溯重评的访问时间重置绕过 `rescue_salience`**(major)。旧实现 `reevaluate` 无条件刷新
+  `last_accessed_turn`,使候选下一回合不再"陈旧"而被 `consolidate` 误当作救回 —— `rescue_salience`
+  形同虚设,且反复轻触可无限拖延盖章,违反 §5.3"救回需重要性回升"。**修**:候选的"留/退"
+  单一收口到 salience 滞回(在册候选只看 `salience < rescue_salience`,与陈旧度无关)。
+  回归测试 `tests/test_memory.py::test_sub_rescue_touch_does_not_cancel_candidacy_nor_defer_tombstone`。
+
+**已修/已补(加固,均带测试):**
+
+- **grace=0 当场就忘**(nit→守 §5.3 铁律):`forget_grace_turns` 加 `Field(ge=1)`;并给全部策略旋钮
+  加边界 + 跨字段校验 `rescue_salience >= forget_salience_threshold`,misconfiguration 构造期 fail-closed。
+- **救回非永久 / 盖章幂等 / reason 优先级 / 默认对齐**:补 `test_rescued_candidate_can_refade_and_tombstone`、
+  `test_consolidate_does_not_touch_tombstoned`、`test_reason_precedence_*`、`from_settings` 默认对齐断言。
+- **文档/演示**:补建 `docs/progress/M3.md`(消除悬挂引用);修 demo 注释回合号;演示叙事改为
+  "救回 = 赢得喘息、非永久免疫"。
+
+**被证伪 4 条(已复现确认为误报):** 回合顺序"会丢救回"(算术错)、宽限边界"只测一侧"(实测两侧)、
+非字符串 object 守卫"载荷型命题误伤"(`touched:list[str]` 契约下不可能)、`on_commit` 防御性赋值
+"未覆盖"(在册不变量下恒为 no-op)。
