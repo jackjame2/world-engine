@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import sys
 
+from world_engine.config.dotenv import load_dotenv
 from world_engine.config.settings import load_llm_settings_from_env
 from world_engine.llm.factory import make_provider
 from world_engine.llm.providers import LLMError
@@ -24,6 +25,7 @@ def _masked(key: str | None) -> str:
 
 
 def main() -> int:
+    load_dotenv()  # 若存在 .env 则载入(真实环境变量优先)
     s = load_llm_settings_from_env()
     print("=" * 56)
     print("世界引擎 · LLM 连通性冒烟测试")
