@@ -5,7 +5,7 @@
 
 本子系统完全自洽:只依赖 `schemas/` 与本包定义的窄端口 `KnowledgeBackend`,
 **不**绑定 M2 的具体 `epistemics` 实现 —— 因此可在 M1/M2 落地之前独立成型、
-独立单测(决策见 docs/adr/0005)。
+独立单测(决策见 docs/adr/0006)。
 """
 from world_engine.memory.base import KnowledgeBackend, MemoryManager
 from world_engine.memory.consolidation import MemoryConsolidator

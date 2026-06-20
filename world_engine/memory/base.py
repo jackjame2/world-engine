@@ -18,7 +18,7 @@ from world_engine.schemas.knowledge import Knowledge
 class KnowledgeBackend(Protocol):
     """memory 面向知识层的窄端口 —— 只暴露记忆/遗忘真正需要的操作。
 
-    设计取舍见 docs/adr/0005;M2 的 `EpistemicStore` 将满足/适配此端口。
+    设计取舍见 docs/adr/0006;M2 的 `EpistemicStore` 将满足/适配此端口。
     """
 
     def active_knowledge(self) -> list[Knowledge]:

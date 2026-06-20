@@ -1,7 +1,7 @@
 """InMemoryKnowledgeBackend —— `KnowledgeBackend` 端口的内存参考实现。
 
 它**不**占用 `epistemics` 命名空间:生产环境由 M2 的 `EpistemicStore` 适配此端口
-(决策见 docs/adr/0005)。这里只实现 memory 真正用到的那一小片操作,用于 M3 的
+(决策见 docs/adr/0006)。这里只实现 memory 真正用到的那一小片操作,用于 M3 的
 独立演示与单测。`dict` 的插入序在 CPython 3.7+ 是稳定的,满足端口"顺序确定"的要求。
 """
 from __future__ import annotations

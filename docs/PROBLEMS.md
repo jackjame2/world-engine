@@ -87,8 +87,8 @@ M0 打 tag 前跑了一轮多智能体评审(correctness / design-adherence / py
   turn loop;且 M1/M2 另有一路并行开发,直接依赖会抢 `epistemics/` 命名空间、合并必冲突。
 - **解决**:`memory` 只依赖 `schemas/` 与自有的窄端口 `KnowledgeBackend`(并附内存参考实现),
   不绑定具体 `epistemics`。改动局限于 `memory/` + `tests/test_memory.py` + 文档,与 M1/M2 零文件重叠。
-  详见 [ADR 0005](adr/0005-memory-knowledge-backend-port.md)、[progress/M3](progress/M3.md)。
-- **状态**:已解决。
+  详见 [ADR 0006](adr/0006-memory-knowledge-backend-port.md)、[progress/M3](progress/M3.md)。
+- **状态**:已解决。合并时发现与并行 M1 的 ADR 0005 撞号,本 ADR 改编号为 0006。
 
 ## [M3-评审] 2026-06-20 — 多智能体对抗式评审:15 发现,确认 11(1 阻断,已修)
 
