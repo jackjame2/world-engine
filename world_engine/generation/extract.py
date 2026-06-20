@@ -32,10 +32,28 @@ def claims_from_intent(events: list[Event]) -> list[Claim]:
             claims.append(Claim(type=ClaimType.STATE_CHANGE, by=e.actor_id,
                                 proposition=Proposition.make(e.payload["target"], "status", "dead")))
         elif e.kind == EventKind.SPEAK and e.actor_id:
-            # 说话本身要求行动者在世(LifeStatusRule);台词内容不在此硬核对
+            # 说话本身要求行动者在世(LifeStatusRule)
             claims.append(Claim(type=ClaimType.DIALOGUE, by=e.actor_id,
                                 proposition=Proposition.make(e.actor_id, "status", "alive")))
+            # M2:台词若**主张**某条事实/知识,补一条内容声明,让认知核对覆盖对话内容
+            #     (payload['asserts'] = 台词断言的命题;payload['knows'] = 表现得知道的命题)。
+            asserts = _payload_prop(e.payload.get("asserts"))
+            if asserts is not None:
+                claims.append(Claim(type=ClaimType.DIALOGUE, by=e.actor_id, proposition=asserts))
+            knows = _payload_prop(e.payload.get("knows"))
+            if knows is not None:
+                claims.append(Claim(type=ClaimType.KNOWS, by=e.actor_id, proposition=knows))
     return claims
+
+
+def _payload_prop(d) -> Proposition | None:
+    """把 ``{'subject','predicate','object'}`` 字典转成命题;字段不全则忽略。"""
+    if not isinstance(d, dict):
+        return None
+    subject, predicate = d.get("subject"), d.get("predicate")
+    if not subject or not predicate:
+        return None
+    return Proposition.make(subject, predicate, d.get("object"))
 
 
 def extract_claims(text: str, actor_id: str, provider, canon) -> list[Claim]:

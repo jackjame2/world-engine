@@ -38,8 +38,11 @@ python -m venv .venv
 # 6)(M4)导演演示:多 NPC 经事务排队 + sealed 秘密懒生成→择机 reveal
 .venv\Scripts\python.exe -m world_engine.director.demo
 
-# 4)(M3)记忆与遗忘演示:主角刻骨 / 龙套过耳 / 支线被一次回溯重评救回
+# 7)(M3)记忆与遗忘演示:主角刻骨 / 龙套过耳 / 支线被一次回溯重评救回
 .venv\Scripts\python.exe -m world_engine.memory.demo
+
+# 8)(M2)认知脊柱演示:多 NPC 投影 / 知识传播 / 认知核对 / false_belief 可照说
+.venv\Scripts\python.exe -m world_engine.scenarios
 ```
 
 ## 加固核对与红队基线(里程碑 M5 / M6)
@@ -96,7 +99,7 @@ docs/                # 决策记录(ADR)、问题日志、进度报告
 |---|---|---|
 | **M0** | 骨架:能编译、能跑空回合 | ✅ 完成(`v0.1.0-m0`) |
 | **M1** | 最小可玩闭环:行动→生成→核对→出画面 | ✅ 完成(`v0.2.0-m1`) |
-| **M2** | 认知边界做扎实(脊柱) | ⏳ 下一步 |
+| **M2** | 认知边界做扎实(脊柱) | ✅ 完成(对象精确信念 + false_belief;见 [progress/M2](docs/progress/M2.md)) |
 | **M3** | 记忆与遗忘 | ✅ 完成(自洽实现,先于 M1/M2;见 [progress/M3](docs/progress/M3.md)) |
 | **M4** | 导演(事务/推进/秘密) | 🧩 模块落地(`v0.4.0-m4`;StoryDirector/dramaturge/secrets,turn loop 接线待定) |
 | **M5** | 加固核对(指标驱动) | ✅ 完成 |

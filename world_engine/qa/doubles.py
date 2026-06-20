@@ -21,3 +21,8 @@ class DictKnows:
 
     def knows(self, holder_id: str, prop: Proposition) -> bool:
         return (holder_id, prop.key()) in self._known
+
+    def believes(self, holder_id: str, prop: Proposition) -> bool:
+        """M2 起认知核对改用 believes(对象精确)。本替身的 knows 即对象精确的集合
+        成员判定,故 believes 与之同义 —— 与真实 EpistemicStore 的 believes 语义一致。"""
+        return self.knows(holder_id, prop)

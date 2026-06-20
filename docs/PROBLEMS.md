@@ -253,3 +253,51 @@ M3 合并前跑了四维评审(correctness / design-adherence / pydantic-python 
 **被证伪 4 条(已复现确认为误报):** 回合顺序"会丢救回"(算术错)、宽限边界"只测一侧"(实测两侧)、
 非字符串 object 守卫"载荷型命题误伤"(`touched:list[str]` 契约下不可能)、`on_commit` 防御性赋值
 "未覆盖"(在册不变量下恒为 no-op)。
+
+## [M2] 2026-06-20 — main 在开发途中被并行窗口连续推进(两次重定基)
+
+- **现象**:M2 开工时 main 仅含 M0 + 部分 M1(epistemics 最薄切片);实现过程中,完整 M1
+  (validator/generation/engine/director/cli)与 M3(memory)相继合入 main,致使最初"自带最小
+  地基"的脚手架(自写的 validator/generation/engine)与 main 已落地的同名模块**整体重叠**。
+- **根因**:多窗口并行推进同一仓库,main 是移动目标。
+- **解决**:**把 M2 收敛成 main 之上的外科手术式增量**,而非重复造轮子。两次 `git reset --hard main`
+  重定基后,M2 的代码改动只剩:`epistemics/store.py`(信念图谱加法式扩展)、`epistemics/base.py`
+  (协议 +`believes`)、`validator/rules/epistemic_leak.py`(`knows`→`believes` 一行)、
+  `generation/extract.py`(SPEAK 内容声明)。经核验 M3 仅新增 `memory/*`,与 M2 文件**零重叠**,
+  rebase 干净;M2 的信念模型改动不回归 M3 的 25 个记忆测试。
+- **状态**:已解决。
+
+## [M2-评审] 2026-06-20 — 多智能体对抗式评审:11 发现,确认 8(全部处置,0 残留)
+
+M2 合并前跑了四维评审(correctness / design-adherence / leak-adversarial / coexist-tests),
+每条发现再经独立对抗式复核(默认"先证伪")并现场复现。确认 8 条,**已全部处置**。
+
+**已修(major):**
+
+- **`_supersede` 把多值谓词 `holds` 当单值处理**(corr-1)。学到"NPC 持盾"会盖掉"NPC 持剑",
+  使认知规则把**真话**判成泄密(fail-closed 假阳性)。**修**:`_revise` 区分单值(location/status)
+  与多值(holds)谓词,多值的不同对象是并存兄弟信念,绝不互删;`belief_status` 的竞争veto 同样
+  只对单值谓词生效。
+- **当场可感知真相被陈旧显式信念遮蔽**(leak-adversarial)。和 NPC 同处一室却因先前被灌过别的
+  位置而说不出"NPC 就在这",相对 M1 对象无关 `knows` 是表达力倒退。**修**:`belief_status` 改为
+  **可感知真相优先 > 显式信念 > 单值竞争veto**;固执 false_belief 仅作用于不可感知的远处/过去事实。
+- **sealed 守卫只查角色、漏了物品**(seal-1)。`belief_status` 用 `_subject_is_sealed`(同查
+  characters 与 items,与 projection 同口径)封堵,sealed 物品命题不再经 `believes` 泄漏。
+
+**已修(minor/nit):**
+
+- **同键重复登记 + 遗忘旧记录致 `_known`/`_beliefs` 漂移**(corr-2,`knows`≠`believes`)。`_revise`
+  撤销同键孤儿记录(每键至多一条活跃记录),`forget` 仅在本记录确为活跃支撑时动索引。
+- **新访问器吐出 sealed 主体命题**(seal-2):`known/believed/false_*_propositions` 一律经
+  `_subject_is_sealed` 过滤。
+- **补测**(test-gap-1/2):当场可感知优先 / 远处误信仍可说 / 多值持有兄弟 / sealed 物品 /
+  malformed `knows` 载荷,均加回归(`tests/test_m2_review_fixes.py`)。
+
+**顺带(评审 coexist-1 指出的潜在隐患转为收益):** 让 `InMemoryEpistemics` 满足 M3 的
+`KnowledgeBackend` 窄端口(`active_knowledge`/`get`/`memory_profile`),记忆得以挂在真实脊柱上;
+`_revise` 杜绝重复活跃记录,故记忆的衰减/容量统计不会数到幻影条目。集成测试
+`tests/test_memory_on_epistemics.py`。
+
+**被证伪 3 条(已复现确认):** "陈旧 holds 误信不可证伪"(本就是 §4.1 false_belief,且 M1 同样)、
+"`by=None` 认知声明被跳过"(M1 既有、抽取器恒填 `by`、不可达)、"重复活跃记录破坏记忆容量统计"
+(端口适配器接入前不存在该路径 —— 现已随端口落地一并消除)。
