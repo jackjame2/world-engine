@@ -23,6 +23,15 @@ htmlcov/
 saves/
 *.jsonl
 
+# 大型二进制资产(设计稿/导出包等;如需纳入应走 Git LFS)
+*.zip
+
+# 本地密钥与环境变量(绝不入库;.env.example 是公开模板,例外放行)
+.env
+.env.local
+.env.*.local
+!.env.example
+
 # 编辑器
 .vscode/
 .idea/

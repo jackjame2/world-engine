@@ -72,11 +72,16 @@ class WorldState(BaseModel):
             to = event.payload.get("to")
             it = self.items.get(item_id)
             receiver = self.characters.get(to)
-            # 仅当"给出者确实持有该物品"且"接收者存在"时才转移。
+            # 仅当"给出者确实持有该物品"且"接收者存在且非 sealed"时才转移。
             # 权威以 item.holder_id 为准(开发文档 §3.4「不能给出自己没有的东西」)。
-            # 无效 GIVE(非持有者给出 / 接收者不存在)保持原状 —— reducer 不臆造结果,
-            # M1 由 validator 在落盘前挡下这类违例(fail-closed)。
-            if it is not None and receiver is not None and it.holder_id == event.actor_id:
+            # 拒绝转给 sealed 接收者:否则物品流向会泄露隐藏实体的存在(评审 Law3 缝隙)。
+            # 无效 GIVE(非持有者 / 接收者不存在或 sealed)保持原状 —— reducer 不臆造结果。
+            if (
+                it is not None
+                and receiver is not None
+                and not receiver.sealed
+                and it.holder_id == event.actor_id
+            ):
                 prior = self.characters.get(it.holder_id)  # 真正的前持有者
                 if prior is not None and item_id in prior.inventory:
                     prior.inventory.remove(item_id)
