@@ -1,0 +1,116 @@
+<svg viewBox="0 0 1160 700" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ttl desc" font-family="'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+  <title id="ttl">世界引擎 WorldEngine 总体架构图</title>
+  <desc id="desc">分层架构:入口层 cli;编排层 engine;能力层 generation/validator/director/memory;脊柱 epistemics 视角投影,玩家与NPC共用;权威层 canon 事实权威加 store 账本快照;右侧 LLM 仅供判断调用;投影分玩家画面与NPC提示词两个出口;sealed 秘密仅导演可见永不投影;核心理念判断交给LLM事实留在本地与失败即关闭。</desc>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4A5568"/>
+    </marker>
+    <marker id="arrowP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7C3AED"/>
+    </marker>
+  </defs>
+
+  <rect width="1160" height="700" fill="#F5F6FA"/>
+
+  <!-- 标题 -->
+  <text x="60" y="44" font-size="26" font-weight="700" fill="#1F2533">世界引擎 · WorldEngine —— 总体架构</text>
+  <text x="60" y="70" font-size="14" fill="#5B6472">判断交给 LLM,事实留在本地 · 一切皆「有认知边界的角色」 · 失败即关闭</text>
+
+  <!-- 层级说明(左) -->
+  <text x="60" y="92"  font-size="12" font-weight="600" fill="#8A93A3">入口层</text>
+  <text x="60" y="154" font-size="12" font-weight="600" fill="#8A93A3">编排层</text>
+  <text x="60" y="224" font-size="12" font-weight="600" fill="#8A93A3">能力层</text>
+  <text x="60" y="322" font-size="12" font-weight="600" fill="#B45309">脊柱 · 认知边界(最先做、做到最狠)</text>
+  <text x="60" y="422" font-size="12" font-weight="600" fill="#047857">权威层</text>
+  <text x="830" y="224" font-size="12" font-weight="600" fill="#6D28D9">外部模型</text>
+  <text x="830" y="322" font-size="12" font-weight="600" fill="#B45309">投影出口</text>
+
+  <!-- 入口层 -->
+  <rect x="60" y="98" width="700" height="44" rx="10" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+  <text x="410" y="119" text-anchor="middle" font-size="16" font-weight="700" fill="#334155">cli</text>
+  <text x="410" y="135" text-anchor="middle" font-size="11" fill="#5B6472">玩家输入 · 出画面</text>
+
+  <!-- 编排层 -->
+  <rect x="60" y="160" width="700" height="44" rx="10" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+  <text x="410" y="181" text-anchor="middle" font-size="16" font-weight="700" fill="#334155">engine</text>
+  <text x="410" y="196" text-anchor="middle" font-size="11" fill="#5B6472">回合编排 run_turn</text>
+
+  <!-- 能力层 -->
+  <rect x="60"  y="232" width="162" height="74" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6"/>
+  <text x="141" y="264" text-anchor="middle" font-size="15" font-weight="700" fill="#1D4ED8">generation</text>
+  <text x="141" y="286" text-anchor="middle" font-size="11" fill="#5B6472">生成 · 声明抽取</text>
+
+  <rect x="240" y="232" width="162" height="74" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6"/>
+  <text x="321" y="264" text-anchor="middle" font-size="15" font-weight="700" fill="#1D4ED8">validator</text>
+  <text x="321" y="286" text-anchor="middle" font-size="11" fill="#5B6472">核对管线 硬+软</text>
+
+  <rect x="420" y="232" width="162" height="74" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6"/>
+  <text x="501" y="264" text-anchor="middle" font-size="15" font-weight="700" fill="#1D4ED8">director</text>
+  <text x="501" y="286" text-anchor="middle" font-size="11" fill="#5B6472">事务 · 推进 · 秘密</text>
+
+  <rect x="600" y="232" width="160" height="74" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6"/>
+  <text x="680" y="264" text-anchor="middle" font-size="15" font-weight="700" fill="#1D4ED8">memory</text>
+  <text x="680" y="286" text-anchor="middle" font-size="11" fill="#5B6472">记忆与遗忘</text>
+
+  <!-- 脊柱:认知边界 -->
+  <rect x="60" y="330" width="700" height="74" rx="10" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/>
+  <text x="410" y="363" text-anchor="middle" font-size="16" font-weight="700" fill="#B45309">epistemics · 认知边界(脊柱)</text>
+  <text x="410" y="385" text-anchor="middle" font-size="12" fill="#7A5B1E">视角投影 project(view_for) —— 玩家与 NPC 同一套机制</text>
+
+  <!-- 权威层 -->
+  <rect x="60" y="430" width="430" height="88" rx="10" fill="#F0FDF4" stroke="#059669" stroke-width="2"/>
+  <text x="275" y="458" text-anchor="middle" font-size="16" font-weight="700" fill="#047857">canon · 事实权威</text>
+  <text x="275" y="477" text-anchor="middle" font-size="11" fill="#5B6472">事件账本 + 当前状态(append-only · 唯一真相)</text>
+  <rect x="232" y="486" width="250" height="26" rx="6" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.3" stroke-dasharray="5,3"/>
+  <text x="357" y="503" text-anchor="middle" font-size="11" font-weight="600" fill="#B91C1C">SEALED 秘密 · 仅导演可见 · 永不投影</text>
+
+  <rect x="510" y="430" width="250" height="88" rx="10" fill="#F0FDF4" stroke="#059669" stroke-width="2"/>
+  <text x="635" y="458" text-anchor="middle" font-size="16" font-weight="700" fill="#047857">store</text>
+  <text x="635" y="478" text-anchor="middle" font-size="11" fill="#5B6472">账本 + 快照 · 可回溯</text>
+  <text x="635" y="498" text-anchor="middle" font-size="10" fill="#8A93A3">支撑延迟遗忘 / 回溯重评</text>
+
+  <!-- 右:LLM -->
+  <rect x="830" y="232" width="300" height="74" rx="10" fill="#FAF5FF" stroke="#7C3AED" stroke-width="2"/>
+  <text x="980" y="264" text-anchor="middle" font-size="16" font-weight="700" fill="#6D28D9">LLM Provider</text>
+  <text x="980" y="286" text-anchor="middle" font-size="11" fill="#5B6472">可替换 · narrate / extract / judge</text>
+
+  <!-- 右:投影出口 -->
+  <rect x="830" y="330" width="300" height="34" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.5"/>
+  <text x="980" y="352" text-anchor="middle" font-size="12" font-weight="600" fill="#7A5B1E">玩家:渲染成画面</text>
+  <rect x="830" y="372" width="300" height="32" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.5"/>
+  <text x="980" y="393" text-anchor="middle" font-size="12" font-weight="600" fill="#7A5B1E">NPC:塞进提示词(只读投影)</text>
+
+  <!-- 主流向(实线) -->
+  <line x1="410" y1="142" x2="410" y2="158" stroke="#4A5568" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="410" y1="204" x2="410" y2="230" stroke="#4A5568" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="410" y1="306" x2="410" y2="328" stroke="#4A5568" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="410" y1="404" x2="410" y2="428" stroke="#4A5568" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="500" y="421" font-size="10" fill="#4A5568">commit · 单写者落盘</text>
+  <line x1="490" y1="474" x2="508" y2="474" stroke="#4A5568" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- 投影两出口(实线) -->
+  <line x1="760" y1="358" x2="826" y2="347" stroke="#4A5568" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="760" y1="380" x2="826" y2="388" stroke="#4A5568" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- 判断调用(紫虚线) -->
+  <line x1="762" y1="269" x2="826" y2="269" stroke="#7C3AED" stroke-width="1.6" stroke-dasharray="6,5" marker-end="url(#arrowP)"/>
+  <text x="794" y="259" text-anchor="middle" font-size="10" fill="#6D28D9">判断</text>
+  <text x="794" y="301" text-anchor="middle" font-size="9" fill="#9F7AEA">gen · val · dir</text>
+
+  <!-- 图例 -->
+  <rect x="60" y="556" width="470" height="118" rx="10" fill="#FFFFFF" stroke="#D6DAE3" stroke-width="1.2"/>
+  <text x="80" y="582" font-size="14" font-weight="700" fill="#334155">图例</text>
+  <line x1="84" y1="604" x2="120" y2="604" stroke="#4A5568" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="132" y="608" font-size="12" fill="#5B6472">控制 / 数据流</text>
+  <line x1="84" y1="630" x2="120" y2="630" stroke="#7C3AED" stroke-width="2" stroke-dasharray="6,5" marker-end="url(#arrowP)"/>
+  <text x="132" y="634" font-size="12" fill="#5B6472">判断(调用 LLM,事实不在此产生)</text>
+  <rect x="84" y="650" width="36" height="16" rx="4" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.2" stroke-dasharray="5,3"/>
+  <text x="132" y="662" font-size="12" fill="#5B6472">SEALED 秘密 · 永不投影给被玩角色</text>
+
+  <!-- 理念条 -->
+  <rect x="556" y="560" width="560" height="46" rx="23" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1.2"/>
+  <text x="836" y="588" text-anchor="middle" font-size="15" font-weight="700" fill="#3730A3">判断交给 LLM,事实留在本地</text>
+  <rect x="556" y="618" width="560" height="46" rx="23" fill="#FEF3F2" stroke="#FECDCA" stroke-width="1.2"/>
+  <text x="836" y="646" text-anchor="middle" font-size="15" font-weight="700" fill="#B42318">失败即关闭:宁可卡住,不让矛盾溜过</text>
+</svg>
