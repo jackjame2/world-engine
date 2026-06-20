@@ -29,6 +29,7 @@ _LAW_MAP = {
     "location": ("位置", "移动目标须存在且与当前地相邻"),
     "possession": ("持有", "给出的物品须确实在你手上"),
     "timeline": ("时序", "引用的回合不得早于 0 或晚于当前(不剧透未来)"),
+    "genesis": ("涌现", "自发生成的新实体须与已揭示历史相容(不撞 id / 不孤悬 / 不死降生)"),
 }
 
 # §3.1 knows 的 state 由 KnowledgeStatus.value 映射而来

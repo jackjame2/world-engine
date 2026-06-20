@@ -77,7 +77,7 @@ def test_laws_map_matches_default_hard_rules(app):
     ids = [law["id"] for law in s["laws"]]
     assert ids == [
         "epistemic_leak", "epistemic_reach", "life_status",
-        "location", "possession", "timeline",
+        "location", "possession", "timeline", "genesis",
     ]
     by_id = {law["id"]: law for law in s["laws"]}
     assert by_id["epistemic_leak"]["kind"] == "认知"
@@ -85,6 +85,7 @@ def test_laws_map_matches_default_hard_rules(app):
     assert by_id["location"]["kind"] == "位置"
     assert by_id["possession"]["kind"] == "持有"
     assert by_id["timeline"]["kind"] == "时序"
+    assert by_id["genesis"]["kind"] == "涌现"  # M7 涌现式生成接入世界律面板
 
 
 def test_facts_synthesis_non_sealed(app):
