@@ -24,6 +24,21 @@ def _subject_is_sealed(snap, subject: str) -> bool:
     return False
 
 
+def proposition_touches_sealed(snap, prop) -> bool:
+    """命题是否触及任何 sealed 实体 —— 投影与 knows() 共用的统一 sealed 策略。
+
+    既查主体,也查 `holds` 谓词的**被持有物**(sealed 物品藏在某人 inventory 里,
+    其 (持有者, holds, 物品) 命题的主体是非 sealed 的持有者,必须额外查 object)。
+    """
+    if _subject_is_sealed(snap, prop.subject):
+        return True
+    if prop.predicate == "holds" and isinstance(prop.object, str):
+        it = snap.items.get(prop.object)
+        if it is not None and it.sealed:
+            return True
+    return False
+
+
 def build_world_view(canon, epi, view_for: str, perceivable_now=None) -> WorldView:
     snap = canon.snapshot()
     viewer = snap.characters.get(view_for)
@@ -58,7 +73,7 @@ def build_world_view(canon, epi, view_for: str, perceivable_now=None) -> WorldVi
     seen = set()
     filtered: list[Proposition] = []
     for p in facts:
-        if _subject_is_sealed(snap, p.subject):
+        if proposition_touches_sealed(snap, p):
             continue
         k = p.key()
         if k in seen:

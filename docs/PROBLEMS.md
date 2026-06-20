@@ -61,6 +61,35 @@ M0 打 tag 前跑了一轮多智能体评审(correctness / design-adherence / py
   都是按当前 schema 现写现读,不存在版本错位。**决策推迟到持久化加固阶段**(账本跨版本
   耐久性真正变重要时),届时再定 `extra='forbid'` + 版本标记 或 显式文档化容忍策略。
 
+## [M1-评审] 2026-06-20 — 多智能体对抗式评审:11 条确认缺陷,2 个 blocker 已修
+
+M1 打 tag 前跑了多智能体评审(correctness / 三铁律-adherence / robustness 三视角,
+逐条对抗复核现场复现)。13 条发现,确认 11 条,**2 个 blocker**,全部当场修复并补回归测试
+(`tests/test_m1_review_fixes.py`,9 个)。
+
+**已修(blocker):**
+
+- **#1 `knows()` 把 sealed 主体泄出**(blocker,Law3+Law2)。`store.py` 里显式知识短路
+  排在 sealed 闸门**之前**,导致见证者能"知道"sealed 命题,使 EpistemicLeakRule(第二道防线)
+  对 sealed 形同虚设。修:把 sealed 闸门提到 `knows()` 最前;抽出 `proposition_touches_sealed`
+  让投影与 knows 共用同一 sealed 策略(并覆盖 `holds` 的被持有物)。
+- **#2 LLMError 未捕获掀翻 REPL**(blocker,fail-closed)。`produce()/revise()` 抛 LLMError
+  会一路冒泡崩掉整局(内存世界全失),违背 fail-closed。修:loop 里把 LLM 故障降级为该 NPC
+  STALL 沉默;`cli` REPL 加兜底,任何异常都保留世界、继续。
+
+**已修(同主题缝隙,趁手一并收口):**
+
+- 物品 sealed 时 `holds` 投影泄露 → 共用的 `proposition_touches_sealed` 覆盖 object。
+- 给 sealed 接收者会转移物品(存在性泄露)→ reducer 拒转给 sealed;CLI `_resolve` 彻底隐藏
+  sealed 实体(按名也寻址不到),并加歧义/精确名/自赠拒绝。
+- 死者(玩家)仍能说话推进回合 → `run_turn` 顶部加玩家在世闸门(fail-closed)。
+- 位置规则在当前地点 id 悬空时 fail-open → 改为无法核对即拒绝。
+- 抽取信任模型任意谓词 + 空文本仍发 LLM → 谓词白名单 {location/status/holds} + 空文本短路省调用。
+
+**延后(已记录,非 M1 阻断):**
+- 单写者仅约定、非结构强制(`canon.apply` 仍公开)→ M4 前加写者令牌。
+- 抽取每回合多次 LLM 调用的成本 → 文档 §13.5 已列为已知性能项,M5 用"硬规则短路/投影缓存"优化。
+
 ## [M1] 2026-06-20 — 接真实 LLM:无密钥、无 SDK、网关契约未知
 
 - **现象**:用户选"现在接真实 LLM",但环境无任何 API Key、venv 无 HTTP/SDK 库,

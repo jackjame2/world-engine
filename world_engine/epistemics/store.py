@@ -12,7 +12,7 @@
 """
 from __future__ import annotations
 
-from world_engine.epistemics.projection import build_world_view
+from world_engine.epistemics.projection import build_world_view, proposition_touches_sealed
 from world_engine.schemas.events import Event, EventKind
 from world_engine.schemas.facts import Proposition
 from world_engine.schemas.knowledge import Knowledge, KnowledgeStatus
@@ -33,19 +33,21 @@ class InMemoryEpistemics:
     # ---- 集合成员判定 ------------------------------------------------------
 
     def knows(self, holder_id: str, prop: Proposition) -> bool:
+        snap = self._canon.snapshot()
+
+        # 0) sealed 命题永不可知 —— **必须在显式短路之前**,否则被见证记录会绕过它,
+        #    让 EpistemicLeakRule 对 sealed 内容形同虚设(评审 blocker)。
+        #    与 build_world_view 共用同一 sealed 策略(含 holds 的被持有物)。
+        if proposition_touches_sealed(snap, prop):
+            return False
+
         # 1) 显式获得:同 (主体, 谓词) 即视为够得着
         for p in self._known.get(holder_id, ()):
             if p.subject == prop.subject and p.predicate == prop.predicate:
                 return True
 
-        snap = self._canon.snapshot()
         holder = snap.characters.get(holder_id)
         if holder is None:
-            return False
-
-        # sealed 主体永不可感知
-        subj = snap.characters.get(prop.subject)
-        if subj is not None and subj.sealed:
             return False
 
         # 2) 自身
@@ -53,10 +55,10 @@ class InMemoryEpistemics:
             return True
 
         # 3) 同场他人的位置/生死
+        subj = snap.characters.get(prop.subject)
         if (
             prop.predicate in _PERCEPTIBLE
             and subj is not None
-            and not subj.sealed
             and subj.location_id == holder.location_id
             and holder.location_id is not None
         ):

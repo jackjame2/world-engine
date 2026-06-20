@@ -13,8 +13,11 @@ from dataclasses import dataclass, field
 from world_engine.generation.extract import claims_from_intent, extract_claims
 from world_engine.generation.produce import produce
 from world_engine.generation.revise import revise
+from world_engine.llm.providers import LLMError
+from world_engine.schemas.common import TruthValue
 from world_engine.schemas.events import Event
-from world_engine.schemas.generation import ProposedNarration, ValidationResult
+from world_engine.schemas.facts import Proposition
+from world_engine.schemas.generation import ProposedNarration, ValidationResult, Violation
 from world_engine.validator import pipeline
 from world_engine.validator.base import PASS, STALL
 
@@ -42,6 +45,15 @@ class Engine:
 
     def run_turn(self, intent_events: list[Event] | None = None, player_speech: str | None = None) -> TurnResult:
         intent_events = list(intent_events or [])
+
+        # ⓪ 死者不能行动/说话(fail-closed)。玩家本质上也是"有认知边界的角色"。
+        if self.canon.query(Proposition.make(self.player_id, "status", "dead")) == TruthValue.TRUE:
+            return TurnResult(
+                accepted=False,
+                render=self.epi.project(self.player_id).render(),
+                violations=[Violation(rule="life_status", severity="hard", reason="死者不能行动/说话")],
+            )
+
         txn = self.director.begin_turn(self.clock.turn)
         present = self.director.activate(txn)  # 同场 NPC(玩家动作的见证者)
 
@@ -63,9 +75,15 @@ class Engine:
         # ② 登场 NPC 生成 + 核对(带理由重写,超限则 STALL → 该 NPC 沉默)
         npc_lines = []
         for npc_id in present:
-            view = self.epi.project(npc_id, perceivable_now=intent_events)
-            proposal = produce(self.canon.character(npc_id), view, player_speech, self.provider)
-            vr, final = self._validate_with_retries(proposal, npc_id, view, player_speech)
+            try:
+                view = self.epi.project(npc_id, perceivable_now=intent_events)
+                proposal = produce(self.canon.character(npc_id), view, player_speech, self.provider)
+                vr, final = self._validate_with_retries(proposal, npc_id, view, player_speech)
+            except LLMError:
+                # fail-closed:LLM 抽风(网络/超时/鉴权)→ 该 NPC 本回合沉默,
+                # 绝不让一次瞬时故障掀翻整局世界(评审 blocker)。
+                self.director.handle_stall(npc_id, None)
+                continue
             if vr.verdict == STALL:
                 self.director.handle_stall(npc_id, vr)
                 continue

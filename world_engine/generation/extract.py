@@ -13,6 +13,9 @@ from world_engine.schemas.events import Event, EventKind
 from world_engine.schemas.facts import Proposition
 from world_engine.schemas.generation import Claim, ClaimType
 
+# 自由文本抽取只接纳的谓词(与 knows() 可裁决的词表对齐),挡掉模型乱吐的谓词
+_EXTRACTABLE_PREDICATES = frozenset({"location", "status", "holds"})
+
 
 def claims_from_intent(events: list[Event]) -> list[Claim]:
     """把结构化意图事件导出为可硬核对的声明。"""
@@ -41,6 +44,9 @@ def extract_claims(text: str, actor_id: str, provider, canon) -> list[Claim]:
     M1 取舍:LLM 难以把"铁匠"这类称呼映射回 char_* id,故此处偏保守。
     NPC 不泄密主要由构造层(投影上下文)保证;此抽取是纵深防御的"尽力"补充。
     """
+    if not text or not text.strip():
+        return []  # 空文本无可抽取,省去一次 LLM 调用
+
     schema = {
         "type": "array",
         "items": {
@@ -63,7 +69,8 @@ def extract_claims(text: str, actor_id: str, provider, canon) -> list[Claim]:
     for d in raw:
         subj = d.get("subject")
         pred = d.get("predicate")
-        if subj in known_ids and pred:
+        # 仅接纳"能落到已知实体 id"且"谓词在可裁决词表内"的命题
+        if subj in known_ids and pred in _EXTRACTABLE_PREDICATES:
             out.append(Claim(type=ClaimType.DIALOGUE, by=actor_id,
                              proposition=Proposition.make(subj, pred, d.get("object"))))
     return out
