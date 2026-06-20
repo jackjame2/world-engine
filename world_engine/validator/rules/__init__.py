@@ -4,17 +4,21 @@
 确定性、可单测、不需要"感觉"。
 
 M1:生死 / 位置 / 持有 / 认知边界成员判定。
+M2(脊柱做扎实):触及(`epistemic_reach`,状态变更的认知覆盖)。
 M5(加固·扩硬规则面积):时序一致(`timeline`)。
 """
 from world_engine.validator.rules.epistemic_leak import EpistemicLeakRule
+from world_engine.validator.rules.epistemic_reach import EpistemicReachRule
 from world_engine.validator.rules.life_status import LifeStatusRule
 from world_engine.validator.rules.location import LocationRule
 from world_engine.validator.rules.possession import PossessionRule
 from world_engine.validator.rules.timeline import TimelineRule
 
-# 默认硬规则集合(认知边界最重要,放第一位;timeline 由 M5 扩入)
+# 默认硬规则集合(认知边界最重要,放第一位)。
+# M2 增补 EpistemicReachRule(状态变更的认知覆盖);M5 扩入 TimelineRule(时序一致)。
 DEFAULT_HARD_RULES = [
     EpistemicLeakRule(),
+    EpistemicReachRule(),
     LifeStatusRule(),
     LocationRule(),
     PossessionRule(),
@@ -23,6 +27,7 @@ DEFAULT_HARD_RULES = [
 
 __all__ = [
     "EpistemicLeakRule",
+    "EpistemicReachRule",
     "LifeStatusRule",
     "LocationRule",
     "PossessionRule",
