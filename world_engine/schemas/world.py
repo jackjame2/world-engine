@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from world_engine.schemas.common import LifeStatus
 from world_engine.schemas.entities import Character, Item, Location
 from world_engine.schemas.events import Event, EventKind
+from world_engine.schemas.facts import Fact
 
 
 class WorldState(BaseModel):
@@ -32,6 +33,9 @@ class WorldState(BaseModel):
     characters: dict[str, Character] = Field(default_factory=dict)
     locations: dict[str, Location] = Field(default_factory=dict)
     items: dict[str, Item] = Field(default_factory=dict)
+    # M4 导演:Canon 的事实表(含 sealed 分区)。sealed 事实只供导演读,
+    # 永不投影给被玩角色(过滤由 epistemics 负责;见开发文档 §6.3)。
+    facts: dict[str, Fact] = Field(default_factory=dict)
 
     # ---- 折叠:把事件应用到状态上 ------------------------------------------
 
@@ -91,6 +95,26 @@ class WorldState(BaseModel):
             target = self.characters.get(target_id)
             if target is not None:
                 target.life = LifeStatus.DEAD
+
+        elif kind == EventKind.ASSERT_FACT:
+            # 导演把一条命题写进 Canon(§6.3 秘密懒生成)。fact.sealed 决定是否入秘密分区。
+            payload_fact = event.payload.get("fact")
+            if payload_fact is not None:
+                fact = Fact.model_validate(payload_fact)
+                # 账本权威:事件的 sealed 标志与事实自身保持一致(以 fact 为准,event 跟随)。
+                # 可回溯(§10.2):每条事实都钉回它的来源事件;event.id 在账本里固定,回放稳定。
+                if fact.source_event_id is None:
+                    fact.source_event_id = event.id
+                self.facts[fact.id] = fact
+
+        elif kind == EventKind.REVEAL_FACT:
+            # 把一条 sealed 事实揭示成公开事实;条目仍在,只是揭去封印(§6.3)。
+            fid = event.payload.get("fact_id")
+            fact = self.facts.get(fid)
+            if fact is not None:
+                fact.sealed = False
+                if fact.source_event_id is None:
+                    fact.source_event_id = event.id
 
         # SPEAK / PERCEIVE:不改变物理状态(只驱动知识传播,属 epistemics)
         # 未知 kind:保守地不动状态。

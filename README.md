@@ -32,8 +32,11 @@ python -m venv .venv
 # 4) 跑骨架演示(装配世界 + 空回合 + 不变量校验)
 .venv\Scripts\python.exe -m world_engine.bootstrap
 
-# 5) 跑测试(91 个,全程离线)
+# 5) 跑测试(205 个,全程离线)
 .venv\Scripts\python.exe -m pytest
+
+# 6)(M4)导演演示:多 NPC 经事务排队 + sealed 秘密懒生成→择机 reveal
+.venv\Scripts\python.exe -m world_engine.director.demo
 
 # 4)(M3)记忆与遗忘演示:主角刻骨 / 龙套过耳 / 支线被一次回溯重评救回
 .venv\Scripts\python.exe -m world_engine.memory.demo
@@ -44,8 +47,8 @@ python -m venv .venv
 > M5/M6 在独立 worktree 基于协议契约开发,合并入已含 M1/M2/M3 的 main:M5 的加固管线
 > 复用 M1 的 `Rule` 协议与脊柱(`epistemics`),仅**扩入** `timeline` 硬规则、软核对(grounding +
 > 交叉裁判)与指标看板;红队语料里依赖 M1 的 `epistemic_leak`/`life_status`/`location` 样本
-> 由真规则确定性裁决。设计与合并取舍见 [ADR 0007](docs/adr/0007-m5-hardening-contracts.md) /
-> [ADR 0008](docs/adr/0008-m6-redteam-baseline.md)。
+> 由真规则确定性裁决。设计与合并取舍见 [ADR 0009](docs/adr/0009-m5-hardening-contracts.md) /
+> [ADR 0010](docs/adr/0010-m6-redteam-baseline.md)。
 
 ```bash
 # 跑一致性红队回归:打印记分卡,崩坏率非 0 则退出码 1(可接 CI)
@@ -65,7 +68,7 @@ world_engine/        # 主包(分层见开发文档 §11)
 ├── canon/           # 事实权威:事件账本 + 当前状态投影(三值查询)
 ├── epistemics/      # 脊柱:视角投影 + 认知边界成员判定(防泄密)
 ├── memory/          # 记忆与遗忘(M3)
-├── director/        # 导演:单写者事务(剧情/秘密在 M4)
+├── director/        # 导演:单写者事务 + 剧情推进 + sealed 秘密(M4;turn loop 暂用最小版)
 ├── validator/       # 核对管线:硬规则(含时序)+ 软核对(交叉裁判)+ 指标看板
 ├── qa/              # 一致性红队与回归基线(崩坏率门禁,M6)
 ├── generation/      # 生成:投影上下文产出 / 抽取 / 重写
@@ -75,7 +78,7 @@ world_engine/        # 主包(分层见开发文档 §11)
 ├── config/          # 全局配置 + .env 加载
 ├── cli/             # 最小可玩闭环入口 play.py
 └── bootstrap.py     # 最小世界引导 + 空回合演示
-tests/               # pytest 测试(161 个,离线)
+tests/               # pytest 测试(离线)
 scripts/             # llm_smoketest.py 等
 docs/                # 决策记录(ADR)、问题日志、进度报告
 ```
@@ -95,6 +98,11 @@ docs/                # 决策记录(ADR)、问题日志、进度报告
 | **M1** | 最小可玩闭环:行动→生成→核对→出画面 | ✅ 完成(`v0.2.0-m1`) |
 | **M2** | 认知边界做扎实(脊柱) | ⏳ 下一步 |
 | **M3** | 记忆与遗忘 | ✅ 完成(自洽实现,先于 M1/M2;见 [progress/M3](docs/progress/M3.md)) |
-| **M4** | 导演(事务/推进/秘密) | ⬜ 待办 |
+| **M4** | 导演(事务/推进/秘密) | 🧩 模块落地(`v0.4.0-m4`;StoryDirector/dramaturge/secrets,turn loop 接线待定) |
 | **M5** | 加固核对(指标驱动) | ✅ 完成 |
 | **M6** | 一致性红队与回归基线(崩坏率门禁) | ✅ 完成 |
+
+> M4 说明:按"叠加式模块"落进已带 M1/M3 的 main —— 单写者事务(多 NPC 写-写冲突决议)、
+> 剧情推进、sealed 秘密三件套已实现并单测(`python -m world_engine.director.demo` 看闭环)。
+> 与在用的 M1 turn loop **并存**:后者仍用最小版 `SimpleDirector`,把 `StoryDirector`
+> 接进 turn loop(相遇/秘密进到可玩闭环)是下一步。详见 [`docs/progress/M4.md`](docs/progress/M4.md)。
