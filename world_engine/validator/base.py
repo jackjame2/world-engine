@@ -73,6 +73,10 @@ class KnowsView(Protocol):
 
     def knows(self, holder_id: str, prop: Proposition) -> bool: ...
 
+    def believes(self, holder_id: str, prop: Proposition) -> bool:
+        """对象精确 + false_belief 的"会不会主张"判定(M2 起 EpistemicLeakRule 用它)。"""
+        ...
+
 
 # ---- 硬规则便捷基类(可选;直接实现 Rule 协议同样被管线接受)----------------
 
